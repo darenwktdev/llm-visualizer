@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GPT-2 (Small) Interactive Architecture Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- KaTeX CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css">
+  <!-- KaTeX JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.js"></script>
+  <link rel="stylesheet" href="style.css?v=112">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo-area">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+          <line x1="12" y1="22.08" x2="12" y2="12" />
+        </svg>
+        <div class="logo-text">
+          <h1>GPT-2 <span class="badge">Small</span></h1>
+          <p>Interactive Architecture Explorer</p>
+        </div>
+      </div>
+      <div class="header-controls">
+        <div class="toggle-container" style="margin-right: 12px;">
+          <span class="toggle-label">Params:</span>
+          <button id="toggle-params-btn" class="toggle-btn active">Show Params</button>
+        </div>
+        <div class="toggle-container">
+          <span class="toggle-label">Format:</span>
+          <button id="toggle-shapes-btn" class="toggle-btn active" data-mode="values">Actual Values</button>
+          <button id="toggle-shapes-symbolic-btn" class="toggle-btn" data-mode="symbols">Symbolic Shapes</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <!-- Sidebar Panel -->
+      <aside class="sidebar">
+        <section class="panel-section">
+          <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Model Configuration</h2>
+          <div class="config-controls">
+            <div class="control-group">
+              <div class="control-label">
+                <span>Batch Size (B)</span>
+                <span class="value-display" id="val-b">2</span>
+              </div>
+              <input type="range" id="param-b" min="1" max="16" value="2" step="1">
+            </div>
+            
+            <div class="control-group">
+              <div class="control-label">
+                <span>Seq Length (T)</span>
+                <span class="value-display" id="val-t">5</span>
+              </div>
+              <input type="range" id="param-t" min="1" max="64" value="5" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Vocab Size (V)</span>
+                <span class="value-display" id="val-v">50257</span>
+              </div>
+              <input type="range" id="param-v" min="5000" max="60000" value="50257" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Dimension (C)</span>
+                <span class="value-display" id="val-c">768</span>
+              </div>
+              <input type="range" id="param-c" min="128" max="2048" value="768" step="64">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Heads (h)</span>
+                <span class="value-display" id="val-h">12</span>
+              </div>
+              <input type="range" id="param-h" min="1" max="32" value="12" step="1">
+              <div class="warning-text" id="head-warning">C must be divisible by h! (d_k = C/h)</div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Layers (N)</span>
+                <span class="value-display" id="val-n">12</span>
+              </div>
+              <input type="range" id="param-n" min="1" max="48" value="12" step="1">
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section stats-section">
+          <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>Model Statistics</h2>
+          <div class="stats-grid">
+            <div class="stat-card full-width" id="total-params-card">
+              <div class="stat-num" id="stat-total-params">124.4M</div>
+              <div class="stat-label">Total Parameters</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-total-params"></div>
+              </details>
+            </div>
+            <div class="stat-card" id="embed-params-card">
+              <div class="stat-num" id="stat-embed-params">38.6M</div>
+              <div class="stat-label">Embeddings</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-embed-params"></div>
+              </details>
+            </div>
+            <div class="stat-card" id="attn-params-card">
+              <div class="stat-num" id="stat-attn-params">28.3M</div>
+              <div class="stat-label">Total Attention</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-attn-params"></div>
+              </details>
+            </div>
+            <div class="stat-card" id="mlp-params-card">
+              <div class="stat-num" id="stat-mlp-params">56.6M</div>
+              <div class="stat-label">Total MLP</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-mlp-params"></div>
+              </details>
+            </div>
+            <div class="stat-card" id="act-mem-card">
+              <div class="stat-num" id="stat-act-mem">5.9 MB</div>
+              <div class="stat-label">Activation Memory</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Precision Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-act-mem"></div>
+              </details>
+            </div>
+            <div class="stat-card full-width checkbox-card">
+              <label class="checkbox-container">
+                <input type="checkbox" id="param-sharing" checked>
+                <span class="checkmark"></span>
+                Tie Word Embeddings (Shared Weight)
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section tips-section">
+          <p class="guide-tip"><strong>💡 Tip:</strong> Hover over any block in the architecture diagram to inspect its equations, parameter shapes, weights, and detailed explanation.</p>
+        </section>
+      </aside>
+
+      <!-- Main Visualizer Area -->
+      <main class="visualizer-container">
+        <div class="diagram-scroller">
+          <svg class="architecture-svg" viewBox="0 0 1000 1980" width="1000" height="1980">
+            <!-- Definitions & Gradients -->
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748b" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#c084fc" />
+              </marker>
+              <marker id="arrow-residual" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#94a3b8" />
+              </marker>
+
+              <!-- Tokenizer Gradient -->
+              <linearGradient id="tokenizer-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#14b8a6" />
+                <stop offset="100%" stop-color="#06b6d4" />
+              </linearGradient>
+
+              <!-- Block Gradients -->
+              <linearGradient id="embed-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f43f5e" />
+                <stop offset="100%" stop-color="#be123c" />
+              </linearGradient>
+              <linearGradient id="pos-embed-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ec4899" />
+                <stop offset="100%" stop-color="#a21caf" />
+              </linearGradient>
+              <linearGradient id="norm-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#b45309" />
+              </linearGradient>
+              <linearGradient id="linear-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b82f6" />
+                <stop offset="100%" stop-color="#1d4ed8" />
+              </linearGradient>
+              <linearGradient id="attn-head-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#a855f7" />
+                <stop offset="100%" stop-color="#6d28d9" />
+              </linearGradient>
+              <linearGradient id="concat-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#0891b2" />
+              </linearGradient>
+              <linearGradient id="ffn-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#4338ca" />
+              </linearGradient>
+              <linearGradient id="softmax-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="100%" stop-color="#047857" />
+              </linearGradient>
+              <linearGradient id="matmul-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f43f5e" />
+                <stop offset="100%" stop-color="#db2777" />
+              </linearGradient>
+              <linearGradient id="scale-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#eab308" />
+                <stop offset="100%" stop-color="#ca8a04" />
+              </linearGradient>
+              <linearGradient id="mask-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ec4899" />
+                <stop offset="100%" stop-color="#be185d" />
+              </linearGradient>
+              <linearGradient id="slice-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#0891b2" />
+              </linearGradient>
+            </defs>
+
+            <!-- TOKENIZER FLOW (Top of SVG) -->
+            <!-- Raw text input block -->
+            <g id="node-raw-input" class="interactive-node" data-node="raw_input">
+              <rect x="300" y="20" width="600" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="49" fill="#e2e8f0" font-family="monospace" font-size="13" font-weight="500" text-anchor="middle">["AI is a double edged", "Fox jump over"]</text>
+              <text x="890" y="32" fill="#64748b" font-size="10" font-weight="600" text-anchor="end">Raw Strings</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,70 L 600,110" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Tokenizer block -->
+            <g id="node-tokenizer" class="interactive-node" data-node="tokenizer">
+              <rect x="420" y="110" width="360" height="50" rx="8" fill="url(#tokenizer-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+              <text x="600" y="140" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">GPT-2 BPE Tokenizer</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,160 L 600,200" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Tokenized Strings block -->
+            <g id="node-tokenized-strings" class="interactive-node" data-node="tokenized_strings">
+              <rect x="240" y="200" width="720" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="229" fill="#e2e8f0" font-family="monospace" font-size="11" font-weight="500" text-anchor="middle">[["AI", "is", "a", "double", "edged"], ["Fox", "jump", "over", <tspan fill="#64748b">&lt;pad&gt;</tspan>, <tspan fill="#64748b">&lt;pad&gt;</tspan>]]</text>
+              <text x="950" y="212" fill="#64748b" font-size="10" font-weight="600" text-anchor="end">Tokens Array</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,250 L 600,290" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Token IDs block -->
+            <g id="node-token-ids" class="interactive-node" data-node="token_ids">
+              <rect x="250" y="290" width="700" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="319" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="600" text-anchor="middle">[[8667, 318, 257, 1421, 18501], [21430, 11452, 625, 50256, 50256]]</text>
+              <text x="940" y="302" fill="#94a3b8" font-size="10" font-weight="600" text-anchor="end">(2, 5) Shape</text>
+              <text x="940" y="314" fill="#64748b" font-size="8" font-weight="500" text-anchor="end">Batch x SeqLen</text>
+            </g>
+
+            <path class="flow-path path-tokenizer path-token-embed" d="M 600,340 L 600,370" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="355" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="bt">B, T</text>
+
+            <!-- Translated core diagram group -->
+            <g transform="translate(0, 260)">
+
+            <!-- Grid lines background -->
+            <g opacity="0.05">
+              <path d="M 0,100 L 1000,100 M 0,200 L 1000,200 M 0,300 L 1000,300 M 0,400 L 1000,400 M 0,500 L 1000,500 M 0,600 L 1000,600 M 0,700 L 1000,700 M 0,800 L 1000,800 M 0,900 L 1000,900 M 0,1000 L 1000,1000 M 0,1100 L 1000,1100 M 0,1200 L 1000,1200 M 0,1300 L 1000,1300 M 0,1400 L 1000,1400 M 0,1500 L 1000,1500" stroke="#fff" stroke-width="1"/>
+              <path d="M 100,0 L 100,1620 M 200,0 L 200,1620 M 300,0 L 300,1620 M 400,0 L 400,1620 M 500,0 L 500,1620 M 600,0 L 600,1620 M 700,0 L 700,1620 M 800,0 L 800,1620 M 900,0 L 900,1620" stroke="#fff" stroke-width="1"/>
+            </g>
+
+            <!-- LEFT BREAKOUT SIDE CONTAINER (Scale Dot-Product Attention) -->
+            <g id="scale-dot-prod-container" class="diagram-group">
+              <rect x="50" y="440" width="280" height="715" rx="16" fill="rgba(30, 41, 59, 0.4)" stroke="#475569" stroke-width="2" stroke-dasharray="6,4" />
+              <text x="190" y="464" fill="#94a3b8" font-size="14" font-weight="600" text-anchor="middle" letter-spacing="1">SCALE DOT-PRODUCT ATTENTION</text>
+              <text x="190" y="1025" fill="#64748b" font-size="12" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+              <path class="flow-path path-attn-head" d="M 375,615 L 330,615" stroke="#a855f7" stroke-width="2" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
+            </g>
+
+            <!-- Scale Dot-Product Breakout Layers -->
+            <!-- MatMul Top (Flipped: now at y=550) -->
+            <g id="node-attn-matmul-bottom" class="interactive-node" data-node="attn_matmul_bottom">
+              <rect x="100" y="550" width="180" height="50" rx="8" fill="url(#matmul-grad)" />
+              <text x="190" y="580" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">MatMul</text>
+            </g>
+
+            <!-- Flow MatMul Top to Scale -->
+            <path class="flow-path path-attn-matmul-bottom path-attn-scale" d="M 190,600 L 190,640" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="200" y="625" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btt">B, T, T</text>
+            
+            <!-- V line flow from top to MatMul bottom -->
+            <path class="flow-path path-attn-matmul-top" d="M 270,510 L 300,510 L 300,935 L 282,935" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+            <text x="292" y="700" fill="#64748b" font-size="11" font-weight="500" text-anchor="end" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+
+            <!-- Scale (Flipped: now at y=640) -->
+            <g id="node-attn-scale" class="interactive-node" data-node="attn_scale">
+              <rect x="100" y="640" width="180" height="50" rx="8" fill="url(#scale-grad)" />
+              <text x="190" y="670" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Scale</text>
+            </g>
+            
+            <path class="flow-path path-attn-scale path-attn-mask" d="M 190,690 L 190,730" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="200" y="715" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btt">B, T, T</text>
+
+            <!-- Mask (Flipped: now at y=730) -->
+            <g id="node-attn-mask" class="interactive-node" data-node="attn_mask">
+              <rect x="100" y="730" width="180" height="50" rx="8" fill="url(#mask-grad)" />
+              <text x="190" y="760" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Mask</text>
+            </g>
+            
+            <path class="flow-path path-attn-mask path-attn-softmax" d="M 190,780 L 190,820" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="200" y="805" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btt">B, T, T</text>
+
+            <!-- Mask Softmax Attn (Flipped: now at y=820) -->
+            <g id="node-attn-softmax" class="interactive-node" data-node="attn_softmax">
+              <rect x="100" y="820" width="180" height="50" rx="8" fill="url(#softmax-grad)" />
+              <text x="190" y="850" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Softmax</text>
+            </g>
+            
+            <path class="flow-path path-attn-softmax path-attn-matmul-top" d="M 190,870 L 190,910" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="200" y="895" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btt">B, T, T</text>
+
+            <!-- MatMul Bottom (Flipped: now at y=910) -->
+            <g id="node-attn-matmul-top" class="interactive-node" data-node="attn_matmul_top">
+              <rect x="100" y="910" width="180" height="50" rx="8" fill="url(#matmul-grad)" />
+              <text x="190" y="940" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">MatMul</text>
+            </g>
+
+            <path class="flow-path path-attn-head" d="M 190,960 L 190,1000" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Attn inputs (Flipped to the top) -->
+            <path class="flow-path path-attn-matmul-bottom" d="M 110,515 L 110,550" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <path class="flow-path path-attn-matmul-bottom" d="M 190,515 L 190,550" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            
+            <text x="110" y="506" fill="#fff" font-size="13" font-weight="600" text-anchor="middle">Q</text>
+            <text x="190" y="506" fill="#fff" font-size="13" font-weight="600" text-anchor="middle">K</text>
+            <text x="270" y="506" fill="#fff" font-size="13" font-weight="600" text-anchor="middle">V</text>
+
+            <text x="110" y="490" fill="#64748b" font-size="10" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+            <text x="190" y="490" fill="#64748b" font-size="10" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+            <text x="270" y="490" fill="#64748b" font-size="10" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+
+            <!-- MAIN GPT-2 CORE ARCHITECTURE -->
+
+
+
+            <!-- Token Embed -->
+            <g id="node-token-embed" class="interactive-node" data-node="token_embed">
+              <rect x="510" y="115" width="180" height="50" rx="8" fill="url(#embed-grad)" />
+              <text x="600" y="145" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Token Embed</text>
+              <text x="498" y="145" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="end" class="weight-txt" data-weight="v_c">V, C</text>
+            </g>
+
+            <!-- Position Embed -->
+            <g id="node-position-embed" class="interactive-node" data-node="position_embed">
+              <rect x="715" y="115" width="150" height="50" rx="8" fill="url(#pos-embed-grad)" />
+              <text x="790" y="145" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">Position Embed</text>
+              <text x="875" y="145" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="max_t_c">T, C</text>
+            </g>
+
+            <!-- Addition circle (Token + Position) -->
+            <g class="addition-node" id="node-add-base">
+              <circle cx="600" cy="205" r="16" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+              <line x1="592" y1="205" x2="608" y2="205" stroke="#94a3b8" stroke-width="2"/>
+              <line x1="600" y1="197" x2="600" y2="213" stroke="#94a3b8" stroke-width="2"/>
+            </g>
+
+            <!-- Flow Token Embed to Addition -->
+            <path class="flow-path path-token-embed" d="M 600,165 L 600,189" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="180" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Flow Position Embed to Addition -->
+            <path class="flow-path path-position-embed" d="M 715,140 L 700,140 L 700,205 L 616,205" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+            <text x="712" y="180" fill="#64748b" font-size="11" font-weight="500" text-anchor="start" class="shape-txt" data-shape="tc">T, C</text>
+
+            <!-- Base Add to Transformer Block -->
+            <path class="flow-path path-layernorm-bottom" d="M 600,221 L 600,310" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="265" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+
+            <!-- TRANSFORMER BLOCK DOTTED CONTAINER (* N Repeats) -->
+            <g id="transformer-block-container" class="diagram-group">
+              <rect x="340" y="245" width="560" height="940" rx="16" fill="rgba(15, 23, 42, 0.4)" stroke="#6366f1" stroke-width="2" stroke-dasharray="6,4" />
+              <!-- N Block Label -->
+              <text x="915" y="710" fill="#a5b4fc" font-size="18" font-weight="700" text-anchor="start">* N</text>
+            </g>
+
+            <!-- Inside Transformer Block layers, top to bottom -->
+
+            <!-- Layer Norm (Bottom inside block) -->
+            <g id="node-layernorm-bottom" class="interactive-node" data-node="layernorm_bottom">
+              <rect x="510" y="310" width="180" height="50" rx="8" fill="url(#norm-grad)" />
+              <text x="600" y="340" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Layer Norm</text>
+              <text x="702" y="340" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c">C, *</text>
+            </g>
+
+            <path class="flow-path path-layernorm-bottom path-linear-c3c" d="M 600,360 L 600,400" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="380" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Linear (C -> C*3) -->
+            <g id="node-linear-c3c" class="interactive-node" data-node="linear_c3c">
+              <rect x="510" y="400" width="180" height="50" rx="8" fill="url(#linear-grad)" />
+              <text x="600" y="430" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Linear</text>
+              <text x="702" y="430" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c_3c">C, C*3</text>
+            </g>
+
+            <!-- Split lines: Linear (C -> C*3) to Slice -->
+            <path class="flow-path path-linear-c3c path-attn-slice" d="M 600,450 L 600,495" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="472" fill="#64748b" font-size="10" font-weight="500" text-anchor="start" class="shape-txt" data-shape="bt_c3">B, T, 3C</text>
+
+            <!-- QKV Slice & Transpose (50px height) -->
+            <g id="node-attn-slice" class="interactive-node" data-node="attn_slice">
+              <rect x="510" y="495" width="180" height="50" rx="8" fill="url(#slice-grad)" />
+              <text x="600" y="524" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">Slice &amp; Transpose</text>
+            </g>
+
+            <!-- Diagonal splits from Slice (y=545) to Heads (y=590) -->
+            <path class="flow-path path-attn-slice path-attn-head" d="M 540,545 L 445,568 L 445,590" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+            <path class="flow-path path-attn-slice path-attn-head" d="M 660,545 L 755,568 L 755,590" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+            <path class="flow-path path-attn-slice path-attn-head" d="M 600,545 L 600,590" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Small Q, K, V text flags -->
+            <text x="445" y="583" fill="#94a3b8" font-size="9" font-weight="500" text-anchor="middle">Q</text>
+            <text x="600" y="583" fill="#94a3b8" font-size="9" font-weight="500" text-anchor="middle">K</text>
+            <text x="755" y="583" fill="#94a3b8" font-size="9" font-weight="500" text-anchor="middle">V</text>
+
+            <text x="612" y="580" fill="#64748b" font-size="9" font-weight="500" text-anchor="start" class="shape-txt" data-shape="b_h_t_d">B, h, T, d_k</text>
+
+            <!-- Shift everything below by 110px -->
+            <g transform="translate(0, 110)">
+
+            <!-- Scale Dot-Product Attentions (h parallel blocks) -->
+            <!-- Head 1 -->
+            <g id="node-attn-head-1" class="interactive-node" data-node="attn_head">
+              <rect x="375" y="480" width="140" height="50" rx="8" fill="url(#attn-head-grad)" />
+              <text x="445" y="502" fill="#fff" font-size="12" font-weight="600" text-anchor="middle">Scale Dot-Product</text>
+              <text x="445" y="516" fill="#e9d5ff" font-size="10" font-weight="500" text-anchor="middle">Attention</text>
+            </g>
+
+            <!-- Head Middle Dots -->
+            <text x="600" y="508" fill="#94a3b8" font-size="22" font-weight="600" text-anchor="middle">. . .</text>
+            <!-- Head Label * h -->
+            <text x="825" y="510" fill="#c084fc" font-size="14" font-weight="700" text-anchor="start">* h</text>
+
+            <!-- Head h -->
+            <g id="node-attn-head-h" class="interactive-node" data-node="attn_head">
+              <rect x="685" y="480" width="140" height="50" rx="8" fill="url(#attn-head-grad)" />
+              <text x="755" y="502" fill="#fff" font-size="12" font-weight="600" text-anchor="middle">Scale Dot-Product</text>
+              <text x="755" y="516" fill="#e9d5ff" font-size="10" font-weight="500" text-anchor="middle">Attention</text>
+            </g>
+
+            <!-- Flow Attention to Concat -->
+            <path class="flow-path path-attn-head path-concat" d="M 445,530 L 445,560 L 540,590" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+            <path class="flow-path path-attn-head path-concat" d="M 600,530 L 600,580" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <path class="flow-path path-attn-head path-concat" d="M 755,530 L 755,560 L 660,590" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+            <text x="415" y="560" fill="#64748b" font-size="10" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+            <text x="612" y="560" fill="#64748b" font-size="10" font-weight="500" text-anchor="start" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+            <text x="785" y="560" fill="#64748b" font-size="10" font-weight="500" text-anchor="middle" class="shape-txt" data-shape="bt_ch">B, T, C/h</text>
+
+            <!-- Concat -->
+            <g id="node-concat" class="interactive-node" data-node="concat">
+              <rect x="510" y="590" width="180" height="50" rx="8" fill="url(#concat-grad)" />
+              <text x="600" y="620" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Concat</text>
+            </g>
+
+            <path class="flow-path path-concat path-linear-cc" d="M 600,640 L 600,690" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="665" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Linear (C -> C) -->
+            <g id="node-linear-cc" class="interactive-node" data-node="linear_cc">
+              <rect x="510" y="690" width="180" height="50" rx="8" fill="url(#linear-grad)" />
+              <text x="600" y="720" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Linear</text>
+              <text x="702" y="720" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c_c">C, C</text>
+            </g>
+
+            <path class="flow-path path-linear-cc" d="M 600,740 L 600,764" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Addition circle 1 (Mid inside block) -->
+            <g class="addition-node" id="node-add-1">
+              <circle cx="600" cy="780" r="16" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+              <line x1="592" y1="780" x2="608" y2="780" stroke="#94a3b8" stroke-width="2"/>
+              <line x1="600" y1="772" x2="600" y2="788" stroke="#94a3b8" stroke-width="2"/>
+            </g>
+
+            <path class="flow-path path-layernorm-mid" d="M 600,796 L 600,830" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="815" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Layer Norm (Mid) -->
+            <g id="node-layernorm-mid" class="interactive-node" data-node="layernorm_mid">
+              <rect x="510" y="830" width="180" height="50" rx="8" fill="url(#norm-grad)" />
+              <text x="600" y="860" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Layer Norm</text>
+              <text x="702" y="860" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c">C, *</text>
+            </g>
+
+            <path class="flow-path path-layernorm-mid path-feed-forward" d="M 600,880 L 600,930" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="900" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Feed Forward Block -->
+            <g id="node-feed-forward" class="interactive-node" data-node="feed_forward">
+              <rect x="510" y="930" width="180" height="50" rx="8" fill="url(#ffn-grad)" />
+              <text x="600" y="960" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Feed Forward</text>
+              <text x="702" y="960" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c_4c">C, C</text>
+            </g>
+
+            <path class="flow-path path-feed-forward" d="M 600,980 L 600,1014" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="1002" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Addition circle 2 (Top inside block) -->
+            <g class="addition-node" id="node-add-2">
+              <circle cx="600" cy="1030" r="16" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+              <line x1="592" y1="1030" x2="608" y2="1030" stroke="#94a3b8" stroke-width="2"/>
+              <line x1="600" y1="1022" x2="600" y2="1038" stroke="#94a3b8" stroke-width="2"/>
+            </g>
+
+            <path class="flow-path path-layernorm-top" d="M 600,1046 L 600,1100" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="1080" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+
+
+            <!-- BASE MODEL LAYERS (Below Transformer block) -->
+
+            <!-- Layer Norm (Top) -->
+            <g id="node-layernorm-top" class="interactive-node" data-node="layernorm_top">
+              <rect x="510" y="1100" width="180" height="50" rx="8" fill="url(#norm-grad)" />
+              <text x="600" y="1130" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Layer Norm</text>
+              <text x="702" y="1130" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c">C, *</text>
+            </g>
+
+            <path class="flow-path path-layernorm-top path-linear-cv" d="M 600,1150 L 600,1190" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="1170" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+            <!-- Linear C -> V -->
+            <g id="node-linear-cv" class="interactive-node" data-node="linear_cv">
+              <rect x="510" y="1190" width="180" height="50" rx="8" fill="url(#linear-grad)" />
+              <text x="600" y="1220" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Linear</text>
+              <text x="702" y="1220" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="c_v">C, V</text>
+            </g>
+
+            <path class="flow-path path-linear-cv path-softmax" d="M 600,1240 L 600,1280" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="1260" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="btv">B, T, V</text>
+
+            <!-- Softmax (Top) -->
+            <g id="node-softmax" class="interactive-node" data-node="softmax">
+              <rect x="510" y="1280" width="180" height="50" rx="8" fill="url(#softmax-grad)" />
+              <text x="600" y="1310" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Softmax</text>
+            </g>
+
+            <path class="flow-path path-softmax" d="M 600,1330 L 600,1384" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="1360" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btv">B, T, V</text>
+
+            <!-- Output Block (Bottom) -->
+            <text x="600" y="1405" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">Output probabilities</text>
+            <text x="600" y="1425" fill="#64748b" font-size="12" font-weight="500" text-anchor="middle">Next Token Prediction</text>
+            </g>
+
+            <!-- RESIDUAL CONNECTIONS (Absolute Coordinates) -->
+            <!-- Residual 1: bypasses Layer Norm 1 & Attention, adds at Add 1 -->
+            <path class="flow-path path-layernorm-bottom path-linear-cc path-residual-1 interactive-node" data-node="residual" d="M 600,285 L 865,285 L 865,890 L 616,890" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrow-residual)" style="cursor: pointer; pointer-events: stroke;"/>
+            <text x="850" y="277" fill="#94a3b8" font-size="10" font-weight="500" text-anchor="end" class="interactive-node" data-node="residual" style="cursor: pointer;">residual connection</text>
+
+            <!-- Residual 2: bypasses Layer Norm 2 & FFN, adds at Add 2 -->
+            <path class="flow-path path-layernorm-mid path-feed-forward path-residual-2 interactive-node" data-node="residual" d="M 600,908 L 880,908 L 880,1140 L 616,1140" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrow-residual)" style="cursor: pointer; pointer-events: stroke;"/>
+            <text x="865" y="900" fill="#94a3b8" font-size="10" font-weight="500" text-anchor="end" class="interactive-node" data-node="residual" style="cursor: pointer;">residual connection</text>
+            </g>
+
+          </svg>
+        </div>
+
+        <!-- Floating Inspector Panel Popup -->
+        <section class="inspector">
+          <div class="inspector-card">
+            <div class="inspector-header">
+              <span class="layer-badge" id="insp-badge">LINEAR</span>
+              <h3 id="insp-name">Linear Projection</h3>
+            </div>
+            <div class="inspector-body">
+              <div class="inspector-row">
+                <span class="label">Formula</span>
+                <div class="math-block" id="insp-math">LN(x)</div>
+              </div>
+              
+              <div class="inspector-row">
+                <span class="label">Input Tensor Shape</span>
+                <div class="shape-display" id="insp-in-shape">(B, T, C) &rarr; (2, 5, 768)</div>
+              </div>
+
+              <div class="inspector-row">
+                <span class="label">Output Tensor Shape</span>
+                <div class="shape-display" id="insp-out-shape">(B, T, C*3) &rarr; (2, 5, 2304)</div>
+              </div>
+
+              <div class="inspector-row">
+                <span class="label">Parameters (Weights &amp; Biases)</span>
+                <div class="param-count" id="insp-params">1,771,776</div>
+                <div class="param-calc" id="insp-params-calc">C &times; C*3 + C*3</div>
+              </div>
+
+              <div class="inspector-row">
+                <span class="label">Description</span>
+                <p class="description-text" id="insp-desc">Project embedding vectors to key, query, and value projections.</p>
+              </div>
+
+              <div class="inspector-row">
+                <span class="label">Intuition</span>
+                <p class="intuition-text" id="insp-intuition"></p>
+              </div>
+
+              <div id="inspector-visualization" class="inspector-row hidden">
+                <div id="vis-content"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="app.js?v=112"></script>
+</body>
+</html>

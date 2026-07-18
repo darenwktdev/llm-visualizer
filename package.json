@@ -1,0 +1,13 @@
+{
+  "name": "gpt2-visualizer",
+  "version": "1.0.0",
+  "description": "GPT-2 Interactive Architecture Visualizer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
