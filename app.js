@@ -20,7 +20,7 @@ const layerMetadata = {
     badge: "TEXT INPUT",
     formula: "\\text{Batch} = [\\text{prompt}_1, \\text{prompt}_2, \\dots, \\text{prompt}_B]",
     formulaText: "Batch = [Prompt_1, Prompt_2, ..., Prompt_B]",
-    desc: "The raw human-readable text input representing a batch of B sentences to be processed in parallel. <br><br>**Example:** Here we have a batch size of B = 2 prompts: \"Fox jump over\" and \"Robot loves code.\"",
+    desc: "The raw human-readable text input representing a batch of B sentences to be processed in parallel. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>Here we have a batch size of B = 2 prompts: \"Fox jump over\" and \"Robot loves code.\"</div>",
     intuition: "The raw human-readable prompt or text that you want the model to process.",
     code: `# Raw input prompts (strings)
 prompts = [
@@ -48,7 +48,7 @@ tokenizer = tiktoken.get_encoding("gpt2")`,
     badge: "TOKENS ARRAY",
     formula: "\\text{Tokens} = [t_1, t_2, \\dots, t_T]",
     formulaText: "Tokens = [Token_1, Token_2, ..., Token_T] (padded if sequence < T)",
-    desc: "The text input split into subword token segments. Shorter sequences in the batch are padded with special padding tokens (<pad>) to align them to the uniform context length T. <br><br>**Example:** For sequence length T = 5, the prompt \"Fox jump over\" is padded to: `['Fox', 'jump', 'over', '<pad>', '<pad>']`.",
+    desc: "The text input split into subword token segments. Shorter sequences in the batch are padded with special padding tokens (&lt;pad&gt;) to align them to the uniform context length T. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>For sequence length T = 5, the prompt \"Fox jump over\" is padded to: <code>['Fox', 'jump', 'over', '&lt;pad&gt;', '&lt;pad&gt;']</code>.</div>",
     intuition: "Human text split into its basic semantic segments, showing padding tokens if needed to align sequence lengths.",
     code: `# Decode token IDs back to string segments (for visualization)
 tokenized_words = [
@@ -63,7 +63,7 @@ tokenized_words = [
     badge: "TENSOR",
     formula: "x \\in \\mathbb{Z}^{B \\times T}",
     formulaText: "x = matrix of vocab indices of shape (B, T)",
-    desc: "Maps each string token to its unique vocabulary index integer. This results in an integer matrix of shape (B, T) which is passed to the embedding layers. <br><br>**Example:** The tokenized words are mapped to numeric vocab IDs such as: `[1040, 2038, 492, 50256, 50256]`.",
+    desc: "Maps each string token to its unique vocabulary index integer. This results in an integer matrix of shape (B, T) which is passed to the embedding layers. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>The tokenized words are mapped to numeric vocab IDs such as: <code>[1040, 2038, 492, 50256, 50256]</code>.</div>",
     intuition: "The actual numeric array of indices representing the words. This format is ready for mathematical processing.",
     code: `# Convert text strings to lists of token ID integers
 token_ids = [tokenizer.encode(p) for p in prompts]
