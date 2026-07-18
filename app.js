@@ -1,5 +1,6 @@
 // Model State
 let state = {
+  model: 'gpt2',
   B: 2,
   T: 5,
   V: 50257,
@@ -853,29 +854,56 @@ function updateInputBlocksText() {
     let seqTokens = [];
     for (let t = 0; t < T; t++) {
       if (t < rawTokens.length) {
-        seqTokens.push(`"${rawTokens[t]}"`);
+        seqTokens.push(rawTokens[t]);
       } else {
-        seqTokens.push(`"<pad>"`);
+        seqTokens.push("<pad>");
       }
     }
-    tokensList.push(`[${seqTokens.join(', ')}]`);
-  }
-  if (B > 2) {
-    tokensList.push('...');
+    tokensList.push(seqTokens);
   }
   
   const tokensTextNode = tokensEl.querySelector('text:not([font-size="10"])');
   if (tokensTextNode) {
-    let tokensHtml = `[${tokensList.join(', ')}]`;
-    tokensHtml = tokensHtml.replace(/"<pad>"/g, '<tspan fill="#64748b">&lt;pad&gt;</tspan>');
-    tokensTextNode.innerHTML = tokensHtml;
+    tokensTextNode.textContent = '';
+    const openOuter = document.createTextNode("[");
+    tokensTextNode.appendChild(openOuter);
+    
+    tokensList.forEach((seq, idx) => {
+      const openInner = document.createTextNode("[");
+      tokensTextNode.appendChild(openInner);
+      
+      seq.forEach((tok, tokIdx) => {
+        if (tok === "<pad>") {
+          const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+          tspan.setAttribute("fill", "#64748b");
+          tspan.textContent = "<pad>";
+          tokensTextNode.appendChild(tspan);
+        } else {
+          tokensTextNode.appendChild(document.createTextNode(`"${tok}"`));
+        }
+        
+        if (tokIdx < seq.length - 1) {
+          tokensTextNode.appendChild(document.createTextNode(", "));
+        }
+      });
+      
+      tokensTextNode.appendChild(document.createTextNode("]"));
+      if (idx < tokensList.length - 1) {
+        tokensTextNode.appendChild(document.createTextNode(", "));
+      }
+    });
+    
+    if (B > 2) {
+      tokensTextNode.appendChild(document.createTextNode(", ..."));
+    }
+    tokensTextNode.appendChild(document.createTextNode("]"));
   }
   
   // 3. Token IDs Shape Block
   let idsList = [];
+  const padVal = isLlama ? 0 : 50256;
   for (let i = 0; i < Math.min(B, 2); i++) {
     const rawIds = demoSentences[i].ids;
-    const padVal = isLlama ? 0 : 50256;
     let seqIds = [];
     for (let t = 0; t < T; t++) {
       if (t < rawIds.length) {
@@ -884,15 +912,44 @@ function updateInputBlocksText() {
         seqIds.push(padVal);
       }
     }
-    idsList.push(`[${seqIds.join(', ')}]`);
-  }
-  if (B > 2) {
-    idsList.push('...');
+    idsList.push(seqIds);
   }
   
   const idsTextNode = idsEl.querySelector('text:not([font-size="10"]):not([font-size="8"])');
   if (idsTextNode) {
-    idsTextNode.textContent = `[${idsList.join(', ')}]`;
+    idsTextNode.textContent = '';
+    const openOuter = document.createTextNode("[");
+    idsTextNode.appendChild(openOuter);
+    
+    idsList.forEach((seq, idx) => {
+      const openInner = document.createTextNode("[");
+      idsTextNode.appendChild(openInner);
+      
+      seq.forEach((id, idIdx) => {
+        if (id === padVal) {
+          const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+          tspan.setAttribute("fill", "#64748b");
+          tspan.textContent = id;
+          idsTextNode.appendChild(tspan);
+        } else {
+          idsTextNode.appendChild(document.createTextNode(id));
+        }
+        
+        if (idIdx < seq.length - 1) {
+          idsTextNode.appendChild(document.createTextNode(", "));
+        }
+      });
+      
+      idsTextNode.appendChild(document.createTextNode("]"));
+      if (idx < idsList.length - 1) {
+        idsTextNode.appendChild(document.createTextNode(", "));
+      }
+    });
+    
+    if (B > 2) {
+      idsTextNode.appendChild(document.createTextNode(", ..."));
+    }
+    idsTextNode.appendChild(document.createTextNode("]"));
   }
   
   const shapeTextNode = idsEl.querySelector('text[font-size="10"]');
@@ -911,6 +968,7 @@ function updateModelCalculations() {
   const nVal = parseInt(document.getElementById('param-n').value);
   const tieEmbed = document.getElementById('param-sharing').checked;
 
+  state.model = document.getElementById('model-select').value;
   state.B = bVal;
   state.T = tVal;
   state.V = vVal;
