@@ -13,6 +13,25 @@ let state = {
 // Hover Inspector Timeout and helpers
 let hideTimeout = null;
 
+const demoSentences = [
+  { raw: "Robot must obey order", tokens: ["Robot", "must", "obey", "order"], ids: [12043, 1416, 26978, 1504] },
+  { raw: "AI is powerful tool", tokens: ["AI", "is", "powerful", "tool"], ids: [9552, 318, 3665, 1787] },
+  { raw: "Llama is cute animal", tokens: ["Llama", "is", "cute", "animal"], ids: [3429, 318, 12836, 4429] },
+  { raw: "Learning math is fun", tokens: ["Learning", "math", "is", "fun"], ids: [14339, 9364, 318, 1257] },
+  { raw: "Data science is cool", tokens: ["Data", "science", "is", "cool"], ids: [10214, 5328, 318, 3815] },
+  { raw: "Open source is great", tokens: ["Open", "source", "is", "great"], ids: [16853, 4015, 318, 1049] },
+  { raw: "Coding makes me happy", tokens: ["Coding", "makes", "me", "happy"], ids: [38294, 1838, 502, 3072] },
+  { raw: "Web apps run fast", tokens: ["Web", "apps", "run", "fast"], ids: [12863, 7365, 1205, 3049] },
+  { raw: "Keep it super simple", tokens: ["Keep", "it", "super", "simple"], ids: [14125, 340, 2636, 2829] },
+  { raw: "Always try your best", tokens: ["Always", "try", "your", "best"], ids: [15253, 1381, 534, 1266] },
+  { raw: "Good morning to you", tokens: ["Good", "morning", "to", "you"], ids: [10289, 4443, 284, 345] },
+  { raw: "Nice to meet you", tokens: ["Nice", "to", "meet", "you"], ids: [19438, 284, 2341, 345] },
+  { raw: "Let it go now", tokens: ["Let", "it", "go", "now"], ids: [1424, 340, 467, 823] },
+  { raw: "Time waits for none", tokens: ["Time", "waits", "for", "none"], ids: [12523, 21829, 329, 5815] },
+  { raw: "Stay humble stay focus", tokens: ["Stay", "humble", "stay", "focus"], ids: [22105, 19283, 7421, 2381] },
+  { raw: "Success needs hard work", tokens: ["Success", "needs", "hard", "work"], ids: [20423, 2931, 2058, 670] }
+];
+
 // Layer Definitions for Inspector
 const gpt2Metadata = {
   raw_input: {
@@ -797,6 +816,91 @@ function getSymbolicShapes() {
   };
 }
 
+function updateInputBlocksText() {
+  const B = state.B;
+  const T = state.T;
+  
+  // Select active elements to update depending on active model
+  const isLlama = state.model === 'llama2';
+  
+  const rawId = isLlama ? 'node-llama-raw-input' : 'node-raw-input';
+  const tokensId = isLlama ? 'node-llama-tokenized-strings' : 'node-tokenized-strings';
+  const idsId = isLlama ? 'node-llama-token-ids' : 'node-token-ids';
+  
+  const rawEl = document.getElementById(rawId);
+  const tokensEl = document.getElementById(tokensId);
+  const idsEl = document.getElementById(idsId);
+  
+  if (!rawEl || !tokensEl || !idsEl) return;
+  
+  // 1. Raw Strings Input
+  let rawStrList = [];
+  for (let i = 0; i < Math.min(B, 3); i++) {
+    rawStrList.push(`"${demoSentences[i].raw}"`);
+  }
+  if (B > 3) {
+    rawStrList.push(`(+${B - 3} more)`);
+  }
+  const rawTextNode = rawEl.querySelector('text:not([font-size="10"])');
+  if (rawTextNode) {
+    rawTextNode.textContent = `[${rawStrList.join(', ')}]`;
+  }
+  
+  // 2. Tokens Array
+  let tokensList = [];
+  for (let i = 0; i < Math.min(B, 2); i++) {
+    const rawTokens = demoSentences[i].tokens;
+    let seqTokens = [];
+    for (let t = 0; t < T; t++) {
+      if (t < rawTokens.length) {
+        seqTokens.push(`"${rawTokens[t]}"`);
+      } else {
+        seqTokens.push(`"<pad>"`);
+      }
+    }
+    tokensList.push(`[${seqTokens.join(', ')}]`);
+  }
+  if (B > 2) {
+    tokensList.push('...');
+  }
+  
+  const tokensTextNode = tokensEl.querySelector('text:not([font-size="10"])');
+  if (tokensTextNode) {
+    let tokensHtml = `[${tokensList.join(', ')}]`;
+    tokensHtml = tokensHtml.replace(/"<pad>"/g, '<tspan fill="#64748b">&lt;pad&gt;</tspan>');
+    tokensTextNode.innerHTML = tokensHtml;
+  }
+  
+  // 3. Token IDs Shape Block
+  let idsList = [];
+  for (let i = 0; i < Math.min(B, 2); i++) {
+    const rawIds = demoSentences[i].ids;
+    const padVal = isLlama ? 0 : 50256;
+    let seqIds = [];
+    for (let t = 0; t < T; t++) {
+      if (t < rawIds.length) {
+        seqIds.push(rawIds[t]);
+      } else {
+        seqIds.push(padVal);
+      }
+    }
+    idsList.push(`[${seqIds.join(', ')}]`);
+  }
+  if (B > 2) {
+    idsList.push('...');
+  }
+  
+  const idsTextNode = idsEl.querySelector('text:not([font-size="10"]):not([font-size="8"])');
+  if (idsTextNode) {
+    idsTextNode.textContent = `[${idsList.join(', ')}]`;
+  }
+  
+  const shapeTextNode = idsEl.querySelector('text[font-size="10"]');
+  if (shapeTextNode) {
+    shapeTextNode.textContent = `(${B}, ${T}) Shape`;
+  }
+}
+
 // Validation & Updates
 function updateModelCalculations() {
   const bVal = parseInt(document.getElementById('param-b').value);
@@ -1088,6 +1192,7 @@ function updateModelCalculations() {
 
   // Update shapes in diagram
   updateShapesInDiagram();
+  updateInputBlocksText();
 
   // If a node is active in the inspector, refresh its detailed values
   const activeNode = document.querySelector('.interactive-node.active');
