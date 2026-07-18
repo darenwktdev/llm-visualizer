@@ -1130,6 +1130,16 @@ function updateShapesInDiagram() {
         formula = '8C² + 5C';
       } else if (weightType === 'c_v') {
         formula = state.tieEmbeddings ? 'V (tied)' : 'C × V + V';
+      } else if (weightType === 'rmsnorm') {
+        formula = 'C';
+      } else if (weightType === 'llama_qkv') {
+        formula = '1.5C²';
+      } else if (weightType === 'llama_out') {
+        formula = 'C²';
+      } else if (weightType === 'llama_mlp') {
+        formula = '3 × C × H';
+      } else if (weightType === 'llama_lm_head') {
+        formula = 'C × V';
       }
       el.textContent = formula;
     } else {
@@ -1148,6 +1158,16 @@ function updateShapesInDiagram() {
         count = (state.C * (state.C * 4) + (state.C * 4)) + ((state.C * 4) * state.C + state.C);
       } else if (weightType === 'c_v') {
         count = state.tieEmbeddings ? state.V : (state.C * state.V + state.V);
+      } else if (weightType === 'rmsnorm') {
+        count = state.C;
+      } else if (weightType === 'llama_qkv') {
+        count = state.C * state.C + 2 * (state.C * Math.floor(state.C / 4));
+      } else if (weightType === 'llama_out') {
+        count = state.C * state.C;
+      } else if (weightType === 'llama_mlp') {
+        count = 3 * state.C * Math.floor(8 * state.C / 3);
+      } else if (weightType === 'llama_lm_head') {
+        count = state.C * state.V;
       }
       el.textContent = `${formatNumber(count)} params`;
     }

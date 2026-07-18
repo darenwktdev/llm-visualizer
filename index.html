@@ -614,13 +614,13 @@
 
             <path class="flow-path path-tokenizer path-token-embed" d="M 600,340 L 600,370" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
             <text x="612" y="355" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="bt">B, T</text>
-
             <g transform="translate(0, 260)">
               <!-- Token Embeddings block -->
               <g id="node-llama-token-embed" class="interactive-node" data-node="token_embed">
                 <rect x="420" y="110" width="360" height="50" rx="8" fill="url(#embed-grad)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
                 <text x="600" y="140" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Word Embeddings (C=4096)</text>
               </g>
+              <text x="792" y="140" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="v_c">V, C</text>
 
               <path class="flow-path path-token-embed path-rmsnorm-bottom" d="M 600,160 L 600,210" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="185" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
@@ -630,6 +630,7 @@
                 <rect x="510" y="210" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="240" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">RMSNorm 1 (C)</text>
               </g>
+              <text x="702" y="240" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="rmsnorm">C</text>
 
               <path class="flow-path path-rmsnorm-bottom path-linear-qkv-gqa" d="M 600,260 L 600,310" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="285" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
@@ -639,6 +640,7 @@
                 <rect x="420" y="310" width="360" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="340" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">QKV Projection (GQA)</text>
               </g>
+              <text x="792" y="340" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="llama_qkv">1.5C²</text>
 
               <path class="flow-path path-linear-qkv-gqa path-attn-slice-rope" d="M 600,360 L 600,410" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="385" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="bt_c3">B, T, (Q+K+V)h</text>
@@ -675,6 +677,7 @@
                 <rect x="450" y="710" width="300" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="740" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Attention Output Projection</text>
               </g>
+              <text x="762" y="740" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="llama_out">C²</text>
 
               <path class="flow-path path-linear-cc path-rmsnorm-mid" d="M 600,760 L 600,810" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="785" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
@@ -692,6 +695,7 @@
                 <rect x="510" y="875" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="905" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">RMSNorm 2 (C)</text>
               </g>
+              <text x="702" y="905" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="rmsnorm">C</text>
 
               <path class="flow-path path-rmsnorm-mid path-mlp-swiglu" d="M 600,925 L 600,975" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="950" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
@@ -701,6 +705,7 @@
                 <rect x="420" y="975" width="360" height="50" rx="8" fill="url(#mlp-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="1005" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">SwiGLU MLP (Gate, Up, Down)</text>
               </g>
+              <text x="792" y="1005" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="llama_mlp">3CH</text>
 
               <path class="flow-path path-mlp-swiglu" d="M 600,1025 L 600,1065" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -717,6 +722,7 @@
                 <rect x="510" y="1135" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="1165" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Final RMSNorm</text>
               </g>
+              <text x="702" y="1165" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="rmsnorm">C</text>
 
               <path class="flow-path path-rmsnorm-top path-linear-cv" d="M 600,1185 L 600,1235" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="1210" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
@@ -726,6 +732,7 @@
                 <rect x="420" y="1235" width="360" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
                 <text x="600" y="1265" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Output Projection (LM Head)</text>
               </g>
+              <text x="792" y="1265" fill="#94a3b8" font-size="13" font-weight="500" text-anchor="start" class="weight-txt" data-weight="llama_lm_head">C × V</text>
 
               <path class="flow-path path-linear-cv path-softmax" d="M 600,1285 L 600,1335" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
               <text x="612" y="1310" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btv">B, T, V</text>
