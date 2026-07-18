@@ -1214,6 +1214,28 @@ function setupListeners() {
             });
           });
         }
+      } else if (type === 'concat-head') {
+        if (row !== null && col !== null) {
+          cell.classList.add('col-highlighted');
+          const head = parseInt(cell.getAttribute('data-head'));
+          const cVal = parseInt(col);
+          const targetCol = head * 6 + cVal;
+          // Highlight corresponding cell in 2. Concatenated Tensor
+          inspectorEl.querySelectorAll(`.cell[data-type="concat-tensor"][data-row="${row}"][data-col="${targetCol}"]`).forEach(c => {
+            c.classList.add('col-highlighted');
+          });
+        }
+      } else if (type === 'concat-tensor') {
+        if (row !== null && col !== null) {
+          cell.classList.add('col-highlighted');
+          const cVal = parseInt(col);
+          const head = Math.floor(cVal / 6);
+          const colInHead = cVal % 6;
+          // Highlight corresponding cell in 1. Parallel Heads
+          inspectorEl.querySelectorAll(`.cell[data-type="concat-head"][data-head="${head}"][data-row="${row}"][data-col="${colInHead}"]`).forEach(c => {
+            c.classList.add('col-highlighted');
+          });
+        }
       } else if (type === 'mlp-up-output') {
         if (row !== null && col !== null) {
           cell.classList.add('col-highlighted');
@@ -1333,6 +1355,14 @@ function setupListeners() {
           const segment = cell.getAttribute('data-segment').toUpperCase();
           const head = parseInt(cell.getAttribute('data-head')) + 1;
           text = `Head ${head} (${segment}) | Token: "${rowToken}" (t=${parseInt(row)+1}) | Dim: ${parseInt(col)+1}/8`;
+        } else if (type === 'concat-head') {
+          const rowToken = cell.getAttribute('data-row-token');
+          const head = parseInt(cell.getAttribute('data-head')) + 1;
+          text = `Head ${head} Output | Token: "${rowToken}" (t=${parseInt(row)+1}) | Local Col: ${col}`;
+        } else if (type === 'concat-tensor') {
+          const rowToken = cell.getAttribute('data-row-token');
+          const head = Math.floor(parseInt(col) / 6) + 1;
+          text = `Concatenated Channels | Token: "${rowToken}" (t=${parseInt(row)+1}) | Head ${head} | Global Col: ${col}`;
         } else {
           if (row !== null) {
             text += `Row: ${row}, `;
@@ -1933,9 +1963,10 @@ function generateConcatVisHTML(state) {
     let rowsHTML = '';
     for (let r = 0; r < 5; r++) {
       const ops = getVals(r + h * 7, 6);
+      const label = tokenLabels[r] || `t_${r+1}`;
       let cells = '';
       for (let c = 0; c < 6; c++) {
-        cells += `<td style="background-color: rgba(6, 182, 212, ${ops[c]}); height: 5px; width: 4px; padding: 0; border: none; border-radius: 0;"></td>`;
+        cells += `<td class="cell" data-type="concat-head" data-head="${h}" data-row="${r}" data-col="${c}" data-row-token="${label}" style="background-color: rgba(6, 182, 212, ${ops[c]}); height: 5px; width: 4px; padding: 0; border: none; border-radius: 0; cursor: pointer;"></td>`;
       }
       rowsHTML += `<tr style="height: 5px; padding: 0; margin: 0; border: none;">${cells}</tr>`;
     }
@@ -1953,6 +1984,7 @@ function generateConcatVisHTML(state) {
   let rowsConcatHTML = '';
   for (let r = 0; r < 5; r++) {
     const ops = getVals(r + 17, 72);
+    const label = tokenLabels[r] || `t_${r+1}`;
     let cells = '';
     for (let c = 0; c < 72; c++) {
       const headIdx = Math.floor(c / 6);
@@ -1969,9 +2001,8 @@ function generateConcatVisHTML(state) {
         borderStyle = `${topB} ${bottomB} ${leftB} ${rightB}`;
       }
 
-      cells += `<td class="cell" style="background-color: rgba(6, 182, 212, ${ops[c]}); height: 8px; padding: 0; border-radius: 0px !important; width: 1.5px; min-width: 1.5px; max-width: 1.5px; ${borderStyle}"></td>`;
+      cells += `<td class="cell" data-type="concat-tensor" data-row="${r}" data-col="${c}" data-row-token="${label}" style="background-color: rgba(6, 182, 212, ${ops[c]}); height: 8px; padding: 0; border-radius: 0px !important; width: 1.5px; min-width: 1.5px; max-width: 1.5px; ${borderStyle}; cursor: pointer;"></td>`;
     }
-    const label = tokenLabels[r] || `t_${r+1}`;
     rowsConcatHTML += `
       <tr style="height: 8px; border: none; padding: 0; margin: 0;">
         <td style="width: 32px; font-size: 7px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 4px; border: none; background: transparent; vertical-align: middle; line-height: 8px; overflow: hidden; white-space: nowrap;">"${label}"</td>
