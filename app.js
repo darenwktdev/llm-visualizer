@@ -22,6 +22,11 @@ const layerMetadata = {
     formulaText: "Batch = [Prompt_1, Prompt_2, ..., Prompt_B]",
     desc: "The raw human-readable text input representing a batch of B sentences to be processed in parallel. <br><br>**Example:** Here we have a batch size of B = 2 prompts: \"Fox jump over\" and \"Robot loves code.\"",
     intuition: "The raw human-readable prompt or text that you want the model to process.",
+    code: `# Raw input prompts (strings)
+prompts = [
+    "AI is a double edged",
+    "Robot loves code."
+]`,
     calcSym: "0",
     calcFn: (s) => 0
   },
@@ -32,6 +37,9 @@ const layerMetadata = {
     formulaText: "Tokens = BPE(Text)  (looks up vocab & pads sequence)",
     desc: "Splits raw string sentences into subword tokens, looks up their corresponding integer IDs in the vocabulary table, and appends padding tokens (<pad>) to the shorter sequences to align them to a fixed sequence context length (T) for parallel batch processing.",
     intuition: "Translates human words into standardized dictionary index numbers (tokens). It's like looking up words in a giant catalog to get their numeric IDs.",
+    code: `# Load the tokenizer
+import tiktoken
+tokenizer = tiktoken.get_encoding("gpt2")`,
     calcSym: "0",
     calcFn: (s) => 0
   },
@@ -42,6 +50,11 @@ const layerMetadata = {
     formulaText: "Tokens = [Token_1, Token_2, ..., Token_T] (padded if sequence < T)",
     desc: "The text input split into subword token segments. Shorter sequences in the batch are padded with special padding tokens (<pad>) to align them to the uniform context length T. <br><br>**Example:** For sequence length T = 5, the prompt \"Fox jump over\" is padded to: `['Fox', 'jump', 'over', '<pad>', '<pad>']`.",
     intuition: "Human text split into its basic semantic segments, showing padding tokens if needed to align sequence lengths.",
+    code: `# Decode token IDs back to string segments (for visualization)
+tokenized_words = [
+    [tokenizer.decode([t]) for t in ids]
+    for ids in token_ids
+]`,
     calcSym: "0",
     calcFn: (s) => 0
   },
@@ -52,6 +65,15 @@ const layerMetadata = {
     formulaText: "x = matrix of vocab indices of shape (B, T)",
     desc: "Maps each string token to its unique vocabulary index integer. This results in an integer matrix of shape (B, T) which is passed to the embedding layers. <br><br>**Example:** The tokenized words are mapped to numeric vocab IDs such as: `[1040, 2038, 492, 50256, 50256]`.",
     intuition: "The actual numeric array of indices representing the words. This format is ready for mathematical processing.",
+    code: `# Convert text strings to lists of token ID integers
+token_ids = [tokenizer.encode(p) for p in prompts]
+
+# Pad/truncate sequences to alignment length T (e.g., T=5)
+token_ids = [
+    ids[:T] + [50256] * max(0, T - len(ids))
+    for ids in token_ids
+]
+input_tensor = torch.tensor(token_ids) # Shape: (B, T)`,
     calcSym: "0",
     calcFn: (s) => 0
   },
@@ -62,6 +84,12 @@ const layerMetadata = {
     formulaText: "y = one_hot(x) * W_e  (lookup embeddings)",
     desc: "Maps input discrete token IDs (from a vocabulary of size V) into dense continuous vector representations of dimension C.",
     intuition: "Maps discrete word numbers to high-dimensional concept coordinates. It gives words their initial 'meaning vector.'",
+    code: `# Word token embedding table
+# Vocabulary size V=50257, Embedding dimension C=768
+self.tok_emb = nn.Embedding(vocab_size, emb_dim)
+
+# Lookup dense concept coordinates
+tok_embeds = self.tok_emb(in_idx) # (B, T) -> (B, T, C)`,
     inShapeSym: "(B, T)",
     outShapeSym: "(B, T, C)",
     calcSym: "V \\times C",
@@ -74,6 +102,14 @@ const layerMetadata = {
     formulaText: "y = W_p  (learned sequence position weights)",
     desc: "Adds learned position vectors to input tokens to give the model absolute position information (since self-attention has no native concept of sequence order). The maximum context window is fixed to 1024 in standard GPT-2.",
     intuition: "Gives the model a sense of sentence order (e.g., distinguishing 'dog bites man' from 'man bites dog'). Attention alone has no concept of sequence position.",
+    code: `# Learned Position Embedding table
+# Max context length=1024, Embedding dimension C=768
+self.pos_emb = nn.Embedding(context_length, emb_dim)
+
+# Retrieve absolute position vectors
+pos_embeds = self.pos_emb(
+    torch.arange(seq_len, device=in_idx.device)
+) # (T) -> (T, C)`,
     inShapeSym: "(T)",
     outShapeSym: "(T, C)",
     calcSym: "\\text{MaxSeqLen} \\times C \\quad (1024 \\times C)",
@@ -86,6 +122,11 @@ const layerMetadata = {
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "Normalizes features across the channel dimension C. Crucial for training stability. Applies standard mean/variance normalization plus trainable scaling (gamma) and shifting (beta) parameters.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
+    code: `# Layer Normalization 1 (Pre-Attention)
+self.norm1 = LayerNorm(emb_dim)
+
+# Stabilize inputs prior to self-attention
+x = self.norm1(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "2 \\times C",
@@ -98,6 +139,11 @@ const layerMetadata = {
     formulaText: "y = x * W_qkv + b_qkv",
     desc: "A single linear projection that expands channels from C to 3C. The resulting tensor is split along the channel dimension to produce the Query, Key, and Value vectors for all heads.",
     intuition: "Projects the token vectors into three distinct roles for self-attention: Query (what I'm looking for), Key (what I have), and Value (what I contain).",
+    code: `# QKV Projection (Projects hidden dimension C to 3C)
+self.W_qkv = nn.Linear(emb_dim, 3 * emb_dim, bias=qkv_bias)
+
+# Generate combined Query, Key, Value representations
+qkv = self.W_qkv(x) # (B, T, C) -> (B, T, 3C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, 3 \\times C)",
     calcSym: "C \\times C \\times 3 + C \\times 3",
@@ -110,6 +156,16 @@ const layerMetadata = {
     formulaText: "Reshape & Transpose: (B, T, 3C) -> Q, K, V each (B, h, T, d_k)",
     desc: "Splits the projected activation channels from 3C (2304) into 3 individual Query, Key, and Value vectors of size C (768). Then, reshapes each to 12 heads of dimension d_k = 64, and transposes sequence and head axes to (B, h, T, d_k) for parallel multi-head execution.",
     intuition: "Instead of having one massive brain try to track everything at once, we slice the channel space to create multiple parallel 'specialist heads'. For example, Head 1 might focus on subject-verb agreements, Head 2 might link pronouns back to nouns, and Head 3 might check punctuation rules.",
+    code: `# Slice QKV projections into Q, K, V heads
+b, num_tokens, _ = x.shape
+keys = self.W_key(x).view(b, num_tokens, num_heads, head_dim)
+values = self.W_value(x).view(b, num_tokens, num_heads, head_dim)
+queries = self.W_query(x).view(b, num_tokens, num_heads, head_dim)
+
+# Transpose for parallel multi-head attention: (B, h, T, d_k)
+keys = keys.transpose(1, 2)
+queries = queries.transpose(1, 2)
+values = values.transpose(1, 2)`,
     inShapeSym: "(B, T, 3C)",
     outShapeSym: "3 \\times (B, h, T, d_k)",
     calcSym: "0",
@@ -122,6 +178,13 @@ const layerMetadata = {
     formulaText: "Attention(Q, K, V) = Softmax(Q * K^T / sqrt(d_k)) * V",
     desc: "Computes interactions between tokens across h heads. Each head runs in parallel with a projected dimension d_k = C/h. Q matches with K to create weights, which scale V.",
     intuition: "Each head performs independent matching in parallel. One head connects a verb to its subject, another connects adjectives to their nouns, and another links a pronoun (like 'she') back to the name it refers to (like 'Alice').",
+    code: `# Compute Scaled Dot-Product Attention in parallel
+context_vec = torch.nn.functional.scaled_dot_product_attention(
+    queries, keys, values,
+    attn_mask=None,
+    dropout_p=self.dropout_p if self.training else 0.0,
+    is_causal=True # Automatically applies causal masking
+)`,
     inShapeSym: "Q, K, V: (B, T, C/h)",
     outShapeSym: "(B, T, C/h) \\quad \\text{per head}",
     calcSym: "0 \\quad \\text{(No parameters inside core attention)}",
@@ -134,6 +197,9 @@ const layerMetadata = {
     formulaText: "y = Concatenate(head_1, head_2, ..., head_h)",
     desc: "Collects the outputs of all h attention heads (each shape B x T x C/h) and concatenates them along the channel dimension back into a single C-dimensional vector.",
     intuition: "Gathers the findings from all of our specialist attention heads (the grammar tracker, the pronoun linker, the adjective finder, etc.) and bundles their individual insights back into a single unified vector.",
+    code: `# Concatenate heads along channel dimension C
+# (B, h, T, d_k) -> (B, T, h * d_k) where h * d_k = C
+context_vec = context_vec.transpose(1, 2).reshape(b, num_tokens, d_out)`,
     inShapeSym: "h \\times (B, T, C/h)",
     outShapeSym: "(B, T, C)",
     calcSym: "0",
@@ -146,6 +212,9 @@ const layerMetadata = {
     formulaText: "y = x * W_o + b_o",
     desc: "Projects the concatenated attention outputs back into the hidden space C. This allows interaction and mixing of information across the different heads.",
     intuition: "Mixes the findings of all parallel attention heads together and restores the vector back into the unified channel space.",
+    code: `# Project concatenated heads back to hid_dim
+self.out_proj = nn.Linear(d_out, d_out)
+context_vec = self.out_proj(context_vec) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "C \\times C + C",
@@ -158,6 +227,11 @@ const layerMetadata = {
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "The second LayerNorm in the block. Normalizes the output of the attention mechanism (after adding the residual connection) before passing it to the Feed Forward MLP.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
+    code: `# Layer Normalization 2 (Pre-MLP)
+self.norm2 = LayerNorm(emb_dim)
+
+# Stabilize inputs prior to Feed-Forward MLP
+x = self.norm2(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "2 \\times C",
@@ -170,6 +244,13 @@ const layerMetadata = {
     formulaText: "FFN(x) = GELU(x * W_1 + b_1) * W_2 + b_2",
     desc: "A position-wise network consisting of two linear mappings: an expansion layer from C to 4C, a GELU activation function, and a contraction layer back from 4C to C.",
     intuition: "The model's 'factual memory / reasoning' stage. Processes each token independently to look up rules, associate concepts, and synthesize new information.",
+    code: `# Feed-Forward MLP block (Expansion C -> 4C -> C)
+self.layers = nn.Sequential(
+    nn.Linear(emb_dim, 4 * emb_dim),
+    GELU(),
+    nn.Linear(4 * emb_dim, emb_dim),
+)
+x = self.layers(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "\\text{Layer LN} + (C \\times 4C + 4C) + (4C \\times C + C)",
@@ -182,6 +263,11 @@ const layerMetadata = {
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "A final normalization layer applied to the outputs of the N-th Transformer layer before they are projected back to vocabulary logits.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
+    code: `# Final layer normalization (Post-Transformer block stack)
+self.final_norm = LayerNorm(emb_dim)
+
+# Standardize values before vocabulary projection
+x = self.final_norm(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "2 \\times C",
@@ -194,6 +280,11 @@ const layerMetadata = {
     formulaText: "y = x * W_out + b_out",
     desc: "Projects the model's final representations of size C to vocabulary scores (logits) of size V. GPT-2 ties/shares this weight matrix with the Token Embedding table to reduce model size.",
     intuition: "Translates the final abstract concepts back into vocabulary word scores (logits) to predict which word comes next.",
+    code: `# Final logits vocabulary projection (C -> Vocab Size V)
+self.out_head = nn.Linear(emb_dim, vocab_size, bias=True)
+
+# Generate vocabulary logits for prediction
+logits = self.out_head(x) # (B, T, C) -> (B, T, V)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, V)",
     calcSym: "C \\times V + V \\quad (\\text{Weights shared if tied})",
@@ -206,6 +297,8 @@ const layerMetadata = {
     formulaText: "P(x_i) = exp(x_i) / sum(exp(x_j))",
     desc: "Converts raw logit scores of vocab size V to probability values that sum to 1. Used to sample the next token in sequence generation.",
     intuition: "Translates raw logits into probability percentages. Converts raw numbers to confidence levels between 0% and 100% that sum up to 1.0 for next token prediction.",
+    code: `# Apply Softmax to convert raw logits to probabilities
+probabilities = torch.softmax(logits, dim=-1) # Shape: (B, T, V)`,
     inShapeSym: "(B, T, V)",
     outShapeSym: "(B, T, V)",
     calcSym: "0",
@@ -219,6 +312,9 @@ const layerMetadata = {
     formulaText: "A = Q * K^T  (similarity score matrix)",
     desc: "Performs matrix multiplication between Query (Q) and transposed Key (K) tensors to calculate raw attention weights representing token similarity scores.",
     intuition: "Computes raw relationship scores between words. Multiplies Query (what I'm looking for) by Key (what others have) to get a raw correlation matrix.",
+    code: `# Compute pairwise similarity scores between tokens (Q * K^T)
+# Q: (B, h, T, d_k), K^T: (B, h, d_k, T)
+scores = torch.matmul(queries, keys.transpose(-2, -1)) # Shape: (B, h, T, T)`,
     inShapeSym: "Q: (B, T, d_k), \\quad K: (B, T, d_k)",
     outShapeSym: "(B, T, T)",
     calcSym: "0",
@@ -231,6 +327,9 @@ const layerMetadata = {
     formulaText: "A_scaled = A / sqrt(d_k)",
     desc: "Divides scores by the square root of the head dimension d_k = C/h. Prevents dot-products from growing extremely large in high dimensions, which would cause Softmax gradients to vanish.",
     intuition: "Reduces score values to keep them stable. Prevents attention weights from getting too extreme, which would cause learning to freeze.",
+    code: `# Scale similarity scores to prevent exploding values
+# head_dim = d_k
+scores = scores / math.sqrt(head_dim) # Shape: (B, h, T, T)`,
     inShapeSym: "(B, T, T)",
     outShapeSym: "(B, T, T)",
     calcSym: "0",
@@ -243,6 +342,9 @@ const layerMetadata = {
     formulaText: "Mask(A_scaled)  (forces autoregressive causal constraint)",
     desc: "Blocks the model from looking at future tokens during autoregressive training. A triangular mask sets attention values for future tokens to negative infinity, making Softmax weights 0.",
     intuition: "The 'causal constraint' rules. Blinds the model from looking at words that come after the current position so it only predicts by looking back, never forward.",
+    code: `# Apply causal attention mask to hide future tokens
+mask = torch.triu(torch.ones(T, T), diagonal=1).bool()
+scores.masked_fill_(mask, float('-inf')) # Shape: (B, h, T, T)`,
     inShapeSym: "(B, T, T)",
     outShapeSym: "(B, T, T)",
     calcSym: "0",
@@ -255,6 +357,8 @@ const layerMetadata = {
     formulaText: "Weights = Softmax(A)  (softmax over token row scores)",
     desc: "Applies Softmax function over rows to normalize attention weights into positive probabilities summing to 1.",
     intuition: "Normalizes attention weights. Converts raw scores into percentage focus (probabilities) that add up to 1.0, so the model knows where to distribute its focus.",
+    code: `# Normalize masked attention scores into probabilities
+attention_weights = torch.softmax(scores, dim=-1) # Shape: (B, h, T, T)`,
     inShapeSym: "(B, T, T)",
     outShapeSym: "(B, T, T)",
     calcSym: "0",
@@ -267,6 +371,9 @@ const layerMetadata = {
     formulaText: "Out = A * V  (weighted aggregate value tokens)",
     desc: "Multiplies the Softmax attention probabilities with the Value tensor (V) to get the final head representation. Tokens aggregate values of other tokens based on their attention alignment.",
     intuition: "Mixes the words based on attention scores. Takes the percentage focus weights and aggregates the corresponding Values (actual semantic meanings) from other words.",
+    code: `# Aggregate token values using normalized attention weights
+# attention_weights: (B, h, T, T), values: (B, h, T, d_k)
+out = torch.matmul(attention_weights, values) # Shape: (B, h, T, d_k)`,
     inShapeSym: "A: (B, T, T), \\quad V: (B, T, d_k)",
     outShapeSym: "(B, T, d_k)",
     calcSym: "0",
@@ -279,6 +386,9 @@ const layerMetadata = {
     formulaText: "Output = Input + Sublayer(Input)",
     desc: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
     intuition: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
+    code: `# Residual addition to facilitate deep gradient flow
+shortcut = x
+x = shortcut + sublayer_output`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "0",
@@ -656,6 +766,16 @@ function showNodeDetails(nodeKey) {
   document.getElementById('insp-name').innerText = meta.name;
   document.getElementById('insp-desc').innerHTML = meta.desc;
   document.getElementById('insp-intuition').innerHTML = meta.intuition || '';
+
+  // Fill PyTorch Code
+  const codeEl = document.getElementById('insp-pytorch-code');
+  const codeRow = document.getElementById('inspector-code-row');
+  if (meta.code) {
+    codeRow.classList.remove('hidden');
+    codeEl.textContent = meta.code;
+  } else {
+    codeRow.classList.add('hidden');
+  }
 
   // Math equation (rendered using KaTeX if available)
   const mathEl = document.getElementById('insp-math');

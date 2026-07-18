@@ -1004,3 +1004,22 @@ details[open] .params-summary::before {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* PyTorch Code block in inspector */
+.pytorch-code-container {
+  background-color: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--panel-border);
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 0;
+  max-height: 180px;
+}
+
+.pytorch-code-text {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: #c084fc; /* Violet/Purple shade for PyTorch code */
+  white-space: pre;
+  line-height: 1.4;
+}
