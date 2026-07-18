@@ -412,6 +412,20 @@ out = torch.matmul(attention_weights, values) # Shape: (B, h, T, d_k)`,
     calcSym: "0",
     calcFn: (s) => 0
   },
+  residual: {
+    name: "Residual Connection (Skip Connection)",
+    badge: "SKIP CONNECTION",
+    formula: "y = x + \\text{Sublayer}(x)",
+    formulaText: "Output = Input + Sublayer(Input)",
+    desc: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
+    intuition: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
+    code: `# Residual addition to facilitate deep gradient flow
+shortcut = x
+x = shortcut + sublayer_output`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "0",
+    calcFn: (s) => 0
   }
 };
 
@@ -636,7 +650,7 @@ x = self.ffn_norm(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "2 \\times C \\times H_{\\text{mlp}} + H_{\\text{mlp}} \\times C",
-    calcFn: (s) => 3 * s.C * (8 * s.C // 3)
+    calcFn: (s) => 3 * s.C * Math.floor(8 * s.C / 3)
   },
   rmsnorm_top: {
     name: "Final RMS Normalization",
