@@ -14,7 +14,7 @@ let state = {
 let hideTimeout = null;
 
 // Layer Definitions for Inspector
-const layerMetadata = {
+const gpt2Metadata = {
   raw_input: {
     name: "Raw String Batch (Input)",
     badge: "TEXT INPUT",
@@ -412,22 +412,294 @@ out = torch.matmul(attention_weights, values) # Shape: (B, h, T, d_k)`,
     calcSym: "0",
     calcFn: (s) => 0
   },
+  }
+};
+
+const llamaMetadata = {
+  raw_input: {
+    name: "Raw String Batch (Input)",
+    badge: "TEXT INPUT",
+    formula: "\\text{Batch} = [\\text{prompt}_1, \\text{prompt}_2, \\dots, \\text{prompt}_B]",
+    formulaText: "Batch = [Prompt_1, Prompt_2, ..., Prompt_B]",
+    desc: "The raw human-readable text input representing a batch of B sentences to be processed in parallel. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>Here we have a batch size of B = 2 prompts: \"Llama is cute\" and \"AI is powerful\"</div>",
+    intuition: "The raw human-readable prompt or text that you want the model to process.",
+    code: `# Raw input prompts (strings)
+prompts = [
+    "Llama is cute",
+    "AI is powerful"
+]`,
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  tokenizer: {
+    name: "SentencePiece BPE Tokenizer",
+    badge: "TOKENIZER",
+    formula: "\\text{Tokens} = \\text{SentencePiece}(\\text{Text})",
+    formulaText: "Tokens = SentencePiece(Text) (uses vocab size V=32000)",
+    desc: "Splits raw string sentences into subword tokens based on the SentencePiece vocabulary of size V = 32000.",
+    intuition: "Splits strings into standardized subword segments. It has a smaller vocabulary size than GPT-2 (32,000 vs 50,257) but is highly optimized for multiple languages.",
+    code: `from transformers import LlamaTokenizer
+tokenizer = LlamaTokenizer.from_pretrained("meta-llama/Llama-2-7b-hf")`,
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  tokenized_strings: {
+    name: "Tokenized Word Subsegments",
+    badge: "TOKENS ARRAY",
+    formula: "\\text{Tokens} = [t_1, t_2, \\dots, t_T]",
+    formulaText: "Tokens = [Token_1, Token_2, ..., Token_T] (padded if sequence < T)",
+    desc: "The text input split into LLaMA's subword token segments, padded with 0/unk to uniform context length T. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>For T=5, \"Llama is cute\" splits to: <code>['Llama', 'is', 'cute', '&lt;pad&gt;', '&lt;pad&gt;']</code></div>",
+    intuition: "Words split into dictionary chunks ready to be processed.",
+    code: `# Tokenize input prompts to strings list
+tokenized_words = [tokenizer.tokenize(p) for p in prompts]`,
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  token_ids: {
+    name: "Token IDs (Vector IDs)",
+    badge: "TENSOR",
+    formula: "x \\in \\mathbb{Z}^{B \\times T}",
+    formulaText: "x = matrix of vocab indices of shape (B, T)",
+    desc: "Maps tokens to their unique vocabulary index integer. LLaMA 2 maps tokens to indices between 0 and 31999. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>Mapped numerical token IDs: <code>[3429, 318, 12836, 0, 0]</code>.</div>",
+    intuition: "Integers representing tokens, ready for the embedding matrix lookup.",
+    code: `input_ids = tokenizer(prompts, return_tensors="pt", padding=True).input_ids`,
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  token_embed: {
+    name: "Word Embedding Table",
+    badge: "EMBEDDING",
+    formula: "y = \\text{Lookup}(x) \\cdot W_e",
+    formulaText: "y = Lookup(x, W_e)  (maps token ID to embedding coordinate)",
+    desc: "Maps discrete token IDs to dense vectors of dimension C = 4096. Note: LLaMA 2 does NOT add positional embeddings at this stage.",
+    intuition: "Looks up word concept coordinates in a 4096-dimensional space. Unlike GPT-2, positional information is added later inside attention using Rotary Embeddings (RoPE).",
+    code: `# Word token embedding table (C = 4096)
+self.embed_tokens = nn.Embedding(vocab_size, dim)
+
+# Lookup dense embeddings
+x = self.embed_tokens(input_ids) # (B, T) -> (B, T, C)`,
+    inShapeSym: "(B, T)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "V \\times C",
+    calcFn: (s) => s.V * s.C
+  },
+  rmsnorm_bottom: {
+    name: "RMS Normalization 1",
+    badge: "NORM",
+    formula: "\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{C}\\sum_{i=1}^C x_i^2 + \\epsilon}} \\odot \\gamma",
+    formulaText: "RMSNorm(x) = (x / RMS(x)) * weight",
+    desc: "Root Mean Square Normalization. Scales the activation vectors by their root mean square instead of subtracting the mean. This is mathematically simpler and faster than LayerNorm while offering identical training benefits.",
+    intuition: "Normalizes the length of activation vectors without shifting their center. Saves computations and keeps signal sizes stable.",
+    code: `class RMSNorm(nn.Module):
+    def __init__(self, dim, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x):
+        variance = x.pow(2).mean(-1, keepdim=True)
+        return x * torch.rsqrt(variance + self.eps) * self.weight
+
+# Usage in transformer block:
+x = self.attention_norm(x)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "C",
+    calcFn: (s) => s.C
+  },
+  linear_qkv_gqa: {
+    name: "QKV Projection (GQA)",
+    badge: "LINEAR",
+    formula: "Q = x \\cdot W_q, \\quad K = x \\cdot W_k, \\quad V = x \\cdot W_v",
+    formulaText: "Q = x * W_q, K = x * W_k, V = x * W_v",
+    desc: "Projects embeddings to Query, Key, and Value vectors. LLaMA 2 uses Grouped-Query Attention (GQA) with 32 Query heads but only 8 Key and Value heads. Query heads are divided into 8 groups of 4; all Query heads in a group share a single Key and Value head to reduce memory bandwidth bottleneck.",
+    intuition: "Calculates the Q, K, and V coordinates. By using only 8 Key/Value heads for 32 Query heads, the model loads 4x less key-value data during text generation, accelerating inference.",
+    code: `# Key, Query, Value projections (GQA style)
+self.q_proj = nn.Linear(dim, n_heads * head_dim, bias=False)
+self.k_proj = nn.Linear(dim, n_kv_heads * head_dim, bias=False)
+self.v_proj = nn.Linear(dim, n_kv_heads * head_dim, bias=False)
+
+xq = self.q_proj(x) # (B, T, C) -> (B, T, h_q * d_k)
+xk = self.k_proj(x) # (B, T, C) -> (B, T, h_kv * d_k)
+xv = self.v_proj(x) # (B, T, C) -> (B, T, h_kv * d_k)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, (h_q + 2 \\times h_{kv}) \\times d_k)",
+    calcSym: "C \\times C \\times (1 + 2 \\times \\frac{h_{kv}}{h_q})",
+    calcFn: (s) => s.C * (s.C + 2 * (s.C / 4))
+  },
+  attn_slice_rope: {
+    name: "Slicing & Rotary Position Embedding (RoPE)",
+    badge: "ROPE / VIEW",
+    formula: "\\text{RoPE}(x_i) = \\begin{pmatrix} \\cos(i\\theta) & -\\sin(i\\theta) \\\\ \\sin(i\\theta) & \\cos(i\\theta) \\end{pmatrix} \\begin{pmatrix} x_{i,2k} \\\\ x_{i,2k+1} \\end{pmatrix}",
+    formulaText: "q_rope = RoPE(q, position), k_rope = RoPE(k, position)",
+    desc: "Slices Q, K, V activations into heads and applies Rotary Position Embeddings (RoPE) to Query and Key activations. RoPE rotates pairs of values in 2D coordinate spaces based on token index and dimension frequency, capturing relative distances between words natively.",
+    intuition: "Instead of adding coordinates at the input layer, it rotates individual query/key coordinate pairs in a circle. The amount of rotation depends on word position, encoding relative sequence order mathematically.",
+    code: `def apply_rotary_emb(xq: torch.Tensor, xk: torch.Tensor, freqs_cis: torch.Tensor):
+    # Reshape and treat as complex numbers for rotation
+    xq_ = torch.view_as_complex(xq.reshape(*xq.shape[:-1], -1, 2))
+    xk_ = torch.view_as_complex(xk.reshape(*xk.shape[:-1], -1, 2))
+    freqs_cis = reshape_for_broadcast(freqs_cis, xq_)
+    
+    # Perform complex multiplication (rotation)
+    xq_out = torch.view_as_real(xq_ * freqs_cis).flatten(3)
+    xk_out = torch.view_as_real(xk_ * freqs_cis).flatten(3)
+    return xq_out.type_as(xq), xk_out.type_as(xk)
+
+# Apply to query and keys inside attention forward:
+xq, xk = apply_rotary_emb(xq, xk, freqs_cis=freqs_cis)`,
+    inShapeSym: "3 \\times (B, T, h, d_k)",
+    outShapeSym: "3 \\times (B, h, T, d_k)",
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  attn_head_gqa: {
+    name: "Grouped-Query Attention (GQA)",
+    badge: "ATTENTION",
+    formula: "\\text{GQA}(Q, K, V) = \\text{Softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V",
+    formulaText: "Attention(Q_head, K_shared, V_shared) per head group",
+    desc: "Computes interaction scores between tokens. For Grouped-Query Attention, Key & Value heads are replicated (repeated 4 times) so they align with Query heads before computing scaled dot-product attention in parallel.",
+    intuition: "Queries search key repositories. 4 Query heads share 1 KV group, reducing KV cache storage sizes in GPU memory by 4x during generation.",
+    code: `# Replicate KV heads to match queries heads count (GQA expansion)
+keys = torch.repeat_interleave(keys, dim=1, repeats=4) # (B, h_kv, T, d_k) -> (B, h_q, T, d_k)
+values = torch.repeat_interleave(values, dim=1, repeats=4) # (B, h_kv, T, d_k) -> (B, h_q, T, d_k)
+
+# Compute standard attention on expanded heads
+output = torch.nn.functional.scaled_dot_product_attention(
+    queries, keys, values, is_causal=True
+)`,
+    inShapeSym: "Q: (B, h_q, T, d_k), \\ K, V: (B, h_{kv}, T, d_k)",
+    outShapeSym: "(B, h_q, T, d_k)",
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  concat: {
+    name: "Head Concatenation",
+    badge: "CONCAT",
+    formula: "y = [\\text{head}_1; \\text{head}_2; \\dots; \\text{head}_{h_q}]",
+    formulaText: "y = Concatenate(head_1, head_2, ..., head_hq)",
+    desc: "Collects the outputs of all 32 Query attention heads (each shape B x T x 128) and concatenates them along the channel dimension back into a single C-dimensional vector (C = 4096).",
+    intuition: "Gathers findings from all 32 attention head groups and packs them back into a single vector.",
+    code: `# Reshape and concatenate parallel attention head outputs
+output = output.transpose(1, 2).reshape(b, seq_len, dim) # (B, h_q, T, d_k) -> (B, T, C)`,
+    inShapeSym: "h_q \\times (B, T, d_k)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
+  linear_cc: {
+    name: "Attention Output Projection",
+    badge: "LINEAR",
+    formula: "y = x \\cdot W_o",
+    formulaText: "y = x * W_o",
+    desc: "Projects concatenated attention results back to hidden dimension C=4096. Restores vector to mixing space.",
+    intuition: "Integrates information from all heads and projects it back to hidden space.",
+    code: `# Project merged heads back to model space C
+self.wo = nn.Linear(n_heads * head_dim, dim, bias=False)
+output = self.wo(output) # (B, T, C) -> (B, T, C)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "C \\times C",
+    calcFn: (s) => s.C * s.C
+  },
+  rmsnorm_mid: {
+    name: "RMS Normalization 2",
+    badge: "NORM",
+    formula: "\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{C}\\sum_{i=1}^C x_i^2 + \\epsilon}} \\odot \\gamma",
+    formulaText: "RMSNorm(x) = (x / RMS(x)) * weight",
+    desc: "The second RMSNorm in the LLaMA block. Normalizes the output of attention (plus skip connection) before FFN.",
+    intuition: "Normalizes the signal size prior to FFN computation, ensuring numerical stability.",
+    code: `# RMSNorm 2 usage (Pre-MLP/FFN)
+x = self.ffn_norm(x) # (B, T, C) -> (B, T, C)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "C",
+    calcFn: (s) => s.C
+  },
+  mlp_swiglu: {
+    name: "SwiGLU MLP Block",
+    badge: "MLP / FFN",
+    formula: "\\text{SwiGLU}(x) = \\left( \\text{SiLU}(x \\cdot W_{\\text{gate}}) \\odot (x \\cdot W_{\\text{up}}) \\right) \\cdot W_{\\text{down}}",
+    formulaText: "FFN = (SiLU(x * W_gate) * (x * W_up)) * W_down",
+    desc: "Feed-Forward network using a SwiGLU structure. It projects hidden states to a larger hidden dimension (e.g. 11008) via Gate and Up layers, applies SiLU (Swish) activation, multiplies them element-wise, and projects back to C using Down weights.",
+    intuition: "Reasoning unit. Instead of standard feed-forward networks, LLaMA uses SwiGLU (Gate * Up) to filter features, showing superior performance on factual storage.",
+    code: `class FeedForward(nn.Module):
+    def __init__(self, dim, hidden_dim):
+        super().__init__()
+        # Gate weight w1, Down w2, Up w3
+        self.w1 = nn.Linear(dim, hidden_dim, bias=False)
+        self.w2 = nn.Linear(hidden_dim, dim, bias=False)
+        self.w3 = nn.Linear(dim, hidden_dim, bias=False)
+
+    def forward(self, x):
+        # SwiGLU: SiLU(w1(x)) * w3(x) projected by w2
+        return self.w2(F.silu(self.w1(x)) * self.w3(x))`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "2 \\times C \\times H_{\\text{mlp}} + H_{\\text{mlp}} \\times C",
+    calcFn: (s) => 3 * s.C * (8 * s.C // 3)
+  },
+  rmsnorm_top: {
+    name: "Final RMS Normalization",
+    badge: "NORM",
+    formula: "\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{C}\\sum_{i=1}^C x_i^2 + \\epsilon}} \\odot \\gamma",
+    formulaText: "RMSNorm(x) = (x / RMS(x)) * weight",
+    desc: "A final RMSNorm layer applied to outputs of the final (32nd) block prior to predicting vocabulary logits.",
+    intuition: "Standardizes feature scales before translating to vocabulary probabilities.",
+    code: `# Final RMSNorm normalization
+self.norm = RMSNorm(dim, eps=norm_eps)
+x = self.norm(x) # (B, T, C) -> (B, T, C)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, C)",
+    calcSym: "C",
+    calcFn: (s) => s.C
+  },
+  linear_cv: {
+    name: "Output Projection (LM Head)",
+    badge: "LINEAR",
+    formula: "y = x \\cdot W_{\\text{lm\\_head}}",
+    formulaText: "y = x * W_lm_head",
+    desc: "Projects final vectors to vocabulary size V=32000. These weights are untied (separate from input embedding weights).",
+    intuition: "Translates abstract features into vocabulary logits. Unlike GPT-2, LLaMA uses a completely separate weight matrix from input embeddings.",
+    code: `# LM Head Vocabulary Projection
+self.output = nn.Linear(dim, vocab_size, bias=False)
+logits = self.output(x) # (B, T, C) -> (B, T, V)`,
+    inShapeSym: "(B, T, C)",
+    outShapeSym: "(B, T, V)",
+    calcSym: "C \\times V",
+    calcFn: (s) => s.C * s.V
+  },
+  softmax: {
+    name: "Logits Softmax",
+    badge: "SOFTMAX",
+    formula: "P(x_i) = \\frac{e^{x_i}}{\\sum_j e^{x_j}}",
+    formulaText: "P(x_i) = exp(x_i) / sum(exp(x_j))",
+    desc: "Applies Softmax over vocabulary logits to output next word probability scores summing to 1.",
+    intuition: "Normalizes predictions into percentage confidence scores summing to 100%.",
+    code: `# Softmax to get probability distribution
+probabilities = torch.softmax(logits, dim=-1) # Shape: (B, T, V)`,
+    inShapeSym: "(B, T, V)",
+    outShapeSym: "(B, T, V)",
+    calcSym: "0",
+    calcFn: (s) => 0
+  },
   residual: {
-    name: "Residual Connection (Skip Connection)",
+    name: "Residual Connection",
     badge: "SKIP CONNECTION",
     formula: "y = x + \\text{Sublayer}(x)",
     formulaText: "Output = Input + Sublayer(Input)",
-    desc: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
-    intuition: "Provides a 'highway' for the original input signal to flow directly through the block without modification. This prevents vanishing gradients during training and helps the model retain lower-level context details.",
-    code: `# Residual addition to facilitate deep gradient flow
-shortcut = x
-x = shortcut + sublayer_output`,
+    desc: "Provides highway connection to flow inputs directly through blocks, assisting gradient backpropagation.",
+    intuition: "Addition pathway allowing signals to flow deep without vanishing.",
+    code: `# Residual bypass
+x = x + attention_output
+x = x + mlp_output`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
     calcSym: "0",
     calcFn: (s) => 0
   }
 };
+
+let layerMetadata = gpt2Metadata;
 
 // Formatter Helpers
 function formatNumber(num) {
@@ -546,25 +818,44 @@ function updateModelCalculations() {
   document.getElementById('val-n').innerText = nVal;
 
   // Calculate Parameter Counts
-  const embedParams = (vVal * cVal) + (1024 * cVal); // Vocab + Learned Position embeddings (fixed max 1024)
-  
-  // Single Layer calculations:
-  const attnParams = (cVal * (cVal * 3) + (cVal * 3)) + // QKV projection weight + bias
-                     (cVal * cVal + cVal);             // Output projection weight + bias
-  
-  const mlpParams = (cVal * (4 * cVal) + (4 * cVal)) +  // Expansion weight + bias
-                    ((4 * cVal) * cVal + cVal);         // Contraction weight + bias
-  
-  const layerNormParams = (2 * cVal) + (2 * cVal);     // 2 LayerNorms per block (gamma/beta each)
+  let embedParams, attnParams, mlpParams, layerNormParams, finalLNParams, outputProjParams;
+
+  if (state.model === 'gpt2') {
+    embedParams = (vVal * cVal) + (1024 * cVal); // Vocab + Learned Position embeddings (fixed max 1024)
+    
+    // Single Layer calculations:
+    attnParams = (cVal * (cVal * 3) + (cVal * 3)) + // QKV projection weight + bias
+                 (cVal * cVal + cVal);             // Output projection weight + bias
+    
+    mlpParams = (cVal * (4 * cVal) + (4 * cVal)) +  // Expansion weight + bias
+                ((4 * cVal) * cVal + cVal);         // Contraction weight + bias
+    
+    layerNormParams = (2 * cVal) + (2 * cVal);     // 2 LayerNorms per block (gamma/beta each)
+    
+    finalLNParams = 2 * cVal;
+    
+    // Output Projection cv:
+    outputProjParams = tieEmbed ? 0 : (cVal * vVal + vVal); // shared weight (0 parameters) vs independent projection
+  } else if (state.model === 'llama2') {
+    embedParams = (vVal * cVal); // Only Word Embeddings (untied, no positional embeddings in base table)
+    
+    // Single Layer calculations:
+    attnParams = (cVal * cVal) + (cVal * (cVal / 4)) + (cVal * (cVal / 4)) + // Q, K, V projection weights (no bias)
+                 (cVal * cVal);                                            // Output projection weight (no bias)
+    
+    const hiddenDim = Math.floor(8 * cVal / 3);
+    mlpParams = (cVal * hiddenDim * 2) + // Gate & Up projection weights (w1, w3)
+                (hiddenDim * cVal);     // Down projection weight (w2)
+    
+    layerNormParams = cVal + cVal; // 2 RMSNorms per block (gamma weight only)
+    
+    finalLNParams = cVal; // Final RMSNorm
+    
+    outputProjParams = cVal * vVal; // LM Head Projection weight (untied, no bias)
+  }
   
   const blockParams = attnParams + mlpParams + layerNormParams;
   const totalBlocksParams = nVal * blockParams;
-
-  const finalLNParams = 2 * cVal;
-
-  // Output Projection cv:
-  const outputProjParams = tieEmbed ? 0 : (cVal * vVal + vVal); // shared weight (0 parameters) vs independent projection
-
   const totalParams = embedParams + totalBlocksParams + finalLNParams + outputProjParams;
 
   // Update Statistics UI
@@ -574,67 +865,129 @@ function updateModelCalculations() {
   document.getElementById('stat-mlp-params').innerText = formatNumber(mlpParams * nVal);
 
   // Update Inline Breakdown inside the Card
-  const breakdownHtml = `
-    <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.2rem;">
-      <span>Embeddings Layer</span>
-      <span>${formatPrecise(embedParams)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 0.5rem;">
-      <span>└ Token (V × C)</span>
-      <span>${formatPrecise(vVal * cVal)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 0.5rem;">
-      <span>└ Position (1024 × C)</span>
-      <span>${formatPrecise(1024 * cVal)}</span>
-    </div>
-    
-    <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
-      <span>Transformer Blocks (×${nVal})</span>
-      <span>${formatPrecise(totalBlocksParams)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 0.5rem; color: #a1a1aa;">
-      <span>└ Block Total (per layer)</span>
-      <span>${formatPrecise(blockParams)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 1rem;">
-      <span>└ Attention QKV Proj</span>
-      <span>${formatPrecise(cVal * cVal * 3 + cVal * 3)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 1rem;">
-      <span>└ Attention Out Proj</span>
-      <span>${formatPrecise(cVal * cVal + cVal)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 1rem;">
-      <span>└ MLP Expansion (fc)</span>
-      <span>${formatPrecise(cVal * cVal * 4 + cVal * 4)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 1rem;">
-      <span>└ MLP Contraction (proj)</span>
-      <span>${formatPrecise(cVal * 4 * cVal + cVal)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 1rem;">
-      <span>└ LayerNorms (2 × 2 × C)</span>
-      <span>${formatPrecise(layerNormParams)}</span>
-    </div>
-    
-    <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
-      <span>Final LayerNorm</span>
-      <span>${formatPrecise(finalLNParams)}</span>
-    </div>
-    
-    <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
-      <span>Output Projection</span>
-      <span>${formatPrecise(outputProjParams)}</span>
-    </div>
-    <div class="breakdown-row" style="padding-left: 0.5rem; font-style: italic; color: #94a3b8; font-size: 0.65rem;">
-      <span>└ ${tieEmbed ? 'Tied to Token Embeddings' : 'Independent Projection'}</span>
-    </div>
-    
-    <div class="breakdown-row" style="border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 0.4rem; padding-top: 0.4rem; font-weight: bold; color: var(--accent-color);">
-      <span>Grand Total Precise</span>
-      <span>${formatPrecise(totalParams)}</span>
-    </div>
-  `;
+  let breakdownHtml = '';
+  if (state.model === 'gpt2') {
+    breakdownHtml = `
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.2rem;">
+        <span>Embeddings Layer</span>
+        <span>${formatPrecise(embedParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem;">
+        <span>└ Token (V × C)</span>
+        <span>${formatPrecise(vVal * cVal)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem;">
+        <span>└ Position (1024 × C)</span>
+        <span>${formatPrecise(1024 * cVal)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>Transformer Blocks (×${nVal})</span>
+        <span>${formatPrecise(totalBlocksParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem; color: #a1a1aa;">
+        <span>└ Block Total (per layer)</span>
+        <span>${formatPrecise(blockParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ Attention QKV Proj</span>
+        <span>${formatPrecise(cVal * cVal * 3 + cVal * 3)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ Attention Out Proj</span>
+        <span>${formatPrecise(cVal * cVal + cVal)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ MLP Expansion (fc)</span>
+        <span>${formatPrecise(cVal * cVal * 4 + cVal * 4)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ MLP Contraction (proj)</span>
+        <span>${formatPrecise(cVal * 4 * cVal + cVal)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ LayerNorms (2 × 2 × C)</span>
+        <span>${formatPrecise(layerNormParams)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>Final LayerNorm</span>
+        <span>${formatPrecise(finalLNParams)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>Output Projection</span>
+        <span>${formatPrecise(outputProjParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem; font-style: italic; color: #94a3b8; font-size: 0.65rem;">
+        <span>└ ${tieEmbed ? 'Tied to Token Embeddings' : 'Independent Projection'}</span>
+      </div>
+      
+      <div class="breakdown-row" style="border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 0.4rem; padding-top: 0.4rem; font-weight: bold; color: var(--accent-color);">
+        <span>Grand Total Precise</span>
+        <span>${formatPrecise(totalParams)}</span>
+      </div>
+    `;
+  } else if (state.model === 'llama2') {
+    const hiddenDim = Math.floor(8 * cVal / 3);
+    breakdownHtml = `
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.2rem;">
+        <span>Embeddings Layer</span>
+        <span>${formatPrecise(embedParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem;">
+        <span>└ Word Embed (V × C)</span>
+        <span>${formatPrecise(vVal * cVal)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>Transformer Blocks (×${nVal})</span>
+        <span>${formatPrecise(totalBlocksParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem; color: #a1a1aa;">
+        <span>└ Block Total (per layer)</span>
+        <span>${formatPrecise(blockParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ GQA Attention Proj</span>
+        <span>${formatPrecise((cVal * cVal) + (cVal * (cVal / 4)) + (cVal * (cVal / 4)))}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ Attention Out Proj</span>
+        <span>${formatPrecise(cVal * cVal)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ SwiGLU MLP Gate & Up</span>
+        <span>${formatPrecise(cVal * hiddenDim * 2)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ SwiGLU MLP Down</span>
+        <span>${formatPrecise(hiddenDim * cVal)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 1rem;">
+        <span>└ RMSNorms (2 × C)</span>
+        <span>${formatPrecise(layerNormParams)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>Final RMSNorm</span>
+        <span>${formatPrecise(finalLNParams)}</span>
+      </div>
+      
+      <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.4rem;">
+        <span>LM Head Output Projection</span>
+        <span>${formatPrecise(outputProjParams)}</span>
+      </div>
+      <div class="breakdown-row" style="padding-left: 0.5rem; font-style: italic; color: #94a3b8; font-size: 0.65rem;">
+        <span>└ Independent (Untied Embeddings)</span>
+      </div>
+      
+      <div class="breakdown-row" style="border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 0.4rem; padding-top: 0.4rem; font-weight: bold; color: var(--accent-color);">
+        <span>Grand Total Precise</span>
+        <span>${formatPrecise(totalParams)}</span>
+      </div>
+    `;
+  }
   document.getElementById('breakdown-total-params').innerHTML = breakdownHtml;
 
   // Activation memory estimation (Float32 = 4 bytes per float)
@@ -991,8 +1344,63 @@ function clearInspectorContent() {
   if (visContent) visContent.innerHTML = '';
 }
 
+function updateInputAttributes(id, attrs) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.min = attrs.min;
+    el.max = attrs.max;
+    el.step = attrs.step;
+    el.value = attrs.value;
+  }
+}
+
+function switchModel(modelName) {
+  state.model = modelName;
+  
+  const gpt2Diag = document.getElementById('gpt2-diagram');
+  const llamaDiag = document.getElementById('llama2-diagram');
+  const sharingRow = document.getElementById('param-sharing').closest('.checkbox-card');
+  
+  if (modelName === 'gpt2') {
+    if (gpt2Diag) gpt2Diag.classList.remove('hidden');
+    if (llamaDiag) llamaDiag.classList.add('hidden');
+    
+    updateInputAttributes('param-c', { min: 128, max: 2048, step: 64, value: 768 });
+    updateInputAttributes('param-v', { min: 5000, max: 60000, step: 1, value: 50257 });
+    updateInputAttributes('param-h', { min: 1, max: 32, step: 1, value: 12 });
+    updateInputAttributes('param-n', { min: 1, max: 48, step: 1, value: 12 });
+    
+    document.getElementById('param-sharing').checked = true;
+    if (sharingRow) sharingRow.style.opacity = '1.0';
+    document.getElementById('param-sharing').disabled = false;
+    
+    layerMetadata = gpt2Metadata;
+  } else if (modelName === 'llama2') {
+    if (gpt2Diag) gpt2Diag.classList.add('hidden');
+    if (llamaDiag) llamaDiag.classList.remove('hidden');
+    
+    updateInputAttributes('param-c', { min: 512, max: 8192, step: 512, value: 4096 });
+    updateInputAttributes('param-v', { min: 1000, max: 100000, step: 1000, value: 32000 });
+    updateInputAttributes('param-h', { min: 8, max: 64, step: 8, value: 32 });
+    updateInputAttributes('param-n', { min: 8, max: 80, step: 4, value: 32 });
+    
+    document.getElementById('param-sharing').checked = false;
+    if (sharingRow) sharingRow.style.opacity = '0.5';
+    document.getElementById('param-sharing').disabled = true;
+    
+    layerMetadata = llamaMetadata;
+  }
+  
+  updateModelCalculations();
+}
+
 // Setup Event Listeners
 function setupListeners() {
+  // Model Selector
+  document.getElementById('model-select').addEventListener('change', (e) => {
+    switchModel(e.target.value);
+  });
+
   // Config sliders change
   const sliders = ['param-b', 'param-t', 'param-v', 'param-c', 'param-h', 'param-n'];
   sliders.forEach(id => {
@@ -1420,15 +1828,17 @@ function highlightMatchingShapes(nodeKey) {
   let targetShapes = [];
   if (nodeKey === 'token_embed' || nodeKey === 'position_embed' || nodeKey === 'node-add-base') {
     targetShapes = ['btc', 'tc', 'bt'];
-  } else if (nodeKey === 'linear_c3c') {
+  } else if (nodeKey === 'linear_c3c' || nodeKey === 'linear_qkv_gqa') {
     targetShapes = ['btc', 'bt_c3'];
-  } else if (nodeKey === 'attn_head') {
+  } else if (nodeKey === 'attn_head' || nodeKey === 'attn_head_gqa') {
     targetShapes = ['bt_ch', 'bt_c3'];
+  } else if (nodeKey === 'attn_slice' || nodeKey === 'attn_slice_rope') {
+    targetShapes = ['bt_c3', 'bt_ch'];
   } else if (nodeKey === 'concat') {
     targetShapes = ['bt_ch', 'btc'];
   } else if (nodeKey === 'linear_cc') {
     targetShapes = ['btc'];
-  } else if (nodeKey === 'feed_forward') {
+  } else if (nodeKey === 'feed_forward' || nodeKey === 'mlp_swiglu') {
     targetShapes = ['btc'];
   } else if (nodeKey === 'linear_cv') {
     targetShapes = ['btc', 'btv'];
@@ -1637,16 +2047,19 @@ function getCustomVisualizationHTML(nodeKey, state) {
   if (nodeKey === 'concat') {
     return generateConcatVisHTML(state);
   }
-  if (['linear_c3c', 'linear_cc', 'linear_cv'].includes(nodeKey)) {
+  if (['linear_c3c', 'linear_qkv_gqa', 'linear_cc', 'linear_cv'].includes(nodeKey)) {
     return generateLinearProjHTML(nodeKey, state);
   }
-  if (nodeKey === 'feed_forward') {
+  if (nodeKey === 'attn_slice' || nodeKey === 'attn_slice_rope') {
+    return generateQkvSliceVisHTML(state);
+  }
+  if (nodeKey === 'feed_forward' || nodeKey === 'mlp_swiglu') {
     return generateMLPProjHTML(state);
   }
-  if (['attn_head', 'attn_matmul_bottom', 'attn_scale', 'attn_mask', 'attn_softmax', 'attn_matmul_top'].includes(nodeKey)) {
+  if (['attn_head', 'attn_head_gqa', 'attn_matmul_bottom', 'attn_scale', 'attn_mask', 'attn_softmax', 'attn_matmul_top'].includes(nodeKey)) {
     return generateAttentionVisHTML(nodeKey, state);
   }
-  if (['layernorm_bottom', 'layernorm_1', 'layernorm_2', 'layernorm_mid', 'layernorm_top'].includes(nodeKey)) {
+  if (['layernorm_bottom', 'rmsnorm_bottom', 'layernorm_1', 'layernorm_2', 'layernorm_mid', 'rmsnorm_mid', 'layernorm_top', 'rmsnorm_top'].includes(nodeKey)) {
     return generateLayerNormVisHTML(nodeKey, state);
   }
   if (nodeKey === 'softmax') {

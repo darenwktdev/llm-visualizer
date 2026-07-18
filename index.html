@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GPT-2 (Small) Interactive Architecture Visualizer</title>
+  <title>LLM Interactive Architecture Visualizer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -23,7 +23,13 @@
           <line x1="12" y1="22.08" x2="12" y2="12" />
         </svg>
         <div class="logo-text">
-          <h1>GPT-2 <span class="badge">Small</span></h1>
+          <h1 style="display: flex; align-items: center; gap: 8px; margin: 0; line-height: 1;">
+            <span>LLM</span>
+            <select id="model-select" class="model-select-dropdown">
+              <option value="gpt2" selected>GPT-2 (Small)</option>
+              <option value="llama2">LLaMA 2 (7B)</option>
+            </select>
+          </h1>
           <p>Interactive Architecture Explorer</p>
         </div>
       </div>
@@ -227,7 +233,7 @@
                 <stop offset="100%" stop-color="#0891b2" />
               </linearGradient>
             </defs>
-
+            <g id="gpt2-diagram" class="model-diagram">
             <!-- TOKENIZER FLOW (Top of SVG) -->
             <!-- Raw text input block -->
             <g id="node-raw-input" class="interactive-node" data-node="raw_input">
@@ -567,6 +573,185 @@
             <!-- Residual 2: bypasses Layer Norm 2 & FFN, adds at Add 2 -->
             <path class="flow-path path-layernorm-mid path-feed-forward path-residual-2 interactive-node" data-node="residual" d="M 600,908 L 880,908 L 880,1140 L 616,1140" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrow-residual)" style="cursor: pointer; pointer-events: stroke;"/>
             <text x="865" y="900" fill="#94a3b8" font-size="10" font-weight="500" text-anchor="end" class="interactive-node" data-node="residual" style="cursor: pointer;">residual connection</text>
+            </g>
+            </g>
+
+            <g id="llama2-diagram" class="model-diagram hidden">
+            <!-- TOKENIZER FLOW (Top of SVG) -->
+            <!-- Raw text input block -->
+            <g id="node-llama-raw-input" class="interactive-node" data-node="raw_input">
+              <rect x="300" y="20" width="600" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="49" fill="#e2e8f0" font-family="monospace" font-size="13" font-weight="500" text-anchor="middle">["Llama is cute", "AI is powerful"]</text>
+              <text x="890" y="32" fill="#64748b" font-size="10" font-weight="600" text-anchor="end">Raw Strings</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,70 L 600,110" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Tokenizer block -->
+            <g id="node-llama-tokenizer" class="interactive-node" data-node="tokenizer">
+              <rect x="420" y="110" width="360" height="50" rx="8" fill="url(#tokenizer-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+              <text x="600" y="140" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">SentencePiece Tokenizer</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,160 L 600,200" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Tokenized Strings block -->
+            <g id="node-llama-tokenized-strings" class="interactive-node" data-node="tokenized_strings">
+              <rect x="240" y="200" width="720" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="229" fill="#e2e8f0" font-family="monospace" font-size="11" font-weight="500" text-anchor="middle">[["Llama", "is", "cute", <tspan fill="#64748b">&lt;pad&gt;</tspan>, <tspan fill="#64748b">&lt;pad&gt;</tspan>], ["AI", "is", "powerful", <tspan fill="#64748b">&lt;pad&gt;</tspan>, <tspan fill="#64748b">&lt;pad&gt;</tspan>]]</text>
+              <text x="950" y="212" fill="#64748b" font-size="10" font-weight="600" text-anchor="end">Tokens Array</text>
+            </g>
+
+            <path class="flow-path path-tokenizer" d="M 600,250 L 600,290" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+            <!-- Token IDs block -->
+            <g id="node-llama-token-ids" class="interactive-node" data-node="token_ids">
+              <rect x="250" y="290" width="700" height="50" rx="8" fill="rgba(15, 23, 42, 0.6)" stroke="#475569" stroke-width="1.5" />
+              <text x="600" y="319" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="600" text-anchor="middle">[[3429, 318, 12836, 0, 0], [8667, 318, 5634, 0, 0]]</text>
+              <text x="940" y="302" fill="#94a3b8" font-size="10" font-weight="600" text-anchor="end">(2, 5) Shape</text>
+              <text x="940" y="314" fill="#64748b" font-size="8" font-weight="500" text-anchor="end">Batch x SeqLen</text>
+            </g>
+
+            <path class="flow-path path-tokenizer path-token-embed" d="M 600,340 L 600,370" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="612" y="355" fill="#64748b" font-size="12" font-weight="500" text-anchor="start" class="shape-txt" data-shape="bt">B, T</text>
+
+            <g transform="translate(0, 260)">
+              <!-- Token Embeddings block -->
+              <g id="node-llama-token-embed" class="interactive-node" data-node="token_embed">
+                <rect x="420" y="110" width="360" height="50" rx="8" fill="url(#embed-grad)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+                <text x="600" y="140" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Word Embeddings (C=4096)</text>
+              </g>
+
+              <path class="flow-path path-token-embed path-rmsnorm-bottom" d="M 600,160 L 600,210" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="185" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- RMSNorm 1 -->
+              <g id="node-llama-rmsnorm-bottom" class="interactive-node" data-node="rmsnorm_bottom">
+                <rect x="510" y="210" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="240" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">RMSNorm 1 (C)</text>
+              </g>
+
+              <path class="flow-path path-rmsnorm-bottom path-linear-qkv-gqa" d="M 600,260 L 600,310" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="285" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- QKV GQA Projection -->
+              <g id="node-llama-linear-qkv-gqa" class="interactive-node" data-node="linear_qkv_gqa">
+                <rect x="420" y="310" width="360" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="340" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">QKV Projection (GQA)</text>
+              </g>
+
+              <path class="flow-path path-linear-qkv-gqa path-attn-slice-rope" d="M 600,360 L 600,410" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="385" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="bt_c3">B, T, (Q+K+V)h</text>
+
+              <!-- Slice & Apply RoPE -->
+              <g id="node-llama-attn-slice-rope" class="interactive-node" data-node="attn_slice_rope">
+                <rect x="450" y="410" width="300" height="50" rx="8" fill="url(#slice-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="440" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Slice & Apply RoPE</text>
+              </g>
+
+              <path class="flow-path path-attn-slice-rope path-attn-head-gqa" d="M 600,460 L 600,510" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="485" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="bt_ch">B, T, h, d_k</text>
+
+              <!-- Grouped-Query Attention -->
+              <g id="node-llama-attn-head-gqa" class="interactive-node" data-node="attn_head_gqa">
+                <rect x="420" y="510" width="360" height="50" rx="8" fill="url(#attn-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="540" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">Grouped-Query Attention (32Q, 8KV)</text>
+              </g>
+
+              <path class="flow-path path-attn-head-gqa path-concat" d="M 600,560 L 600,610" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="585" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="bt_ch">B, T, h, d_k</text>
+
+              <!-- Head Concatenation -->
+              <g id="node-llama-concat" class="interactive-node" data-node="concat">
+                <rect x="450" y="610" width="300" height="50" rx="8" fill="url(#slice-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="640" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Head Concatenation</text>
+              </g>
+
+              <path class="flow-path path-concat path-linear-cc" d="M 600,660 L 600,710" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="685" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- Attention Output Linear -->
+              <g id="node-llama-linear-cc" class="interactive-node" data-node="linear_cc">
+                <rect x="450" y="710" width="300" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="740" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Attention Output Projection</text>
+              </g>
+
+              <path class="flow-path path-linear-cc path-rmsnorm-mid" d="M 600,760 L 600,810" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="785" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- Residual Add 1 -->
+              <g class="addition-node" id="node-llama-add-1">
+                <circle cx="600" cy="820" r="15" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                <text x="600" y="824" fill="#64748b" font-size="14" font-weight="bold" text-anchor="middle">+</text>
+              </g>
+
+              <path class="flow-path path-rmsnorm-mid" d="M 600,835 L 600,875" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <!-- RMSNorm 2 -->
+              <g id="node-llama-rmsnorm-mid" class="interactive-node" data-node="rmsnorm_mid">
+                <rect x="510" y="875" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="905" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">RMSNorm 2 (C)</text>
+              </g>
+
+              <path class="flow-path path-rmsnorm-mid path-mlp-swiglu" d="M 600,925 L 600,975" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="950" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- SwiGLU MLP -->
+              <g id="node-llama-mlp-swiglu" class="interactive-node" data-node="mlp_swiglu">
+                <rect x="420" y="975" width="360" height="50" rx="8" fill="url(#mlp-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="1005" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">SwiGLU MLP (Gate, Up, Down)</text>
+              </g>
+
+              <path class="flow-path path-mlp-swiglu" d="M 600,1025 L 600,1065" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <!-- Residual Add 2 -->
+              <g class="addition-node" id="node-llama-add-2">
+                <circle cx="600" cy="1080" r="15" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                <text x="600" y="1084" fill="#64748b" font-size="14" font-weight="bold" text-anchor="middle">+</text>
+              </g>
+
+              <path class="flow-path path-rmsnorm-top" d="M 600,1095 L 600,1135" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <!-- Final RMSNorm -->
+              <g id="node-llama-rmsnorm-top" class="interactive-node" data-node="rmsnorm_top">
+                <rect x="510" y="1135" width="180" height="50" rx="8" fill="url(#norm-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="1165" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Final RMSNorm</text>
+              </g>
+
+              <path class="flow-path path-rmsnorm-top path-linear-cv" d="M 600,1185 L 600,1235" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="1210" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btc">B, T, C</text>
+
+              <!-- Output Projection (LM Head) -->
+              <g id="node-llama-linear-cv" class="interactive-node" data-node="linear_cv">
+                <rect x="420" y="1235" width="360" height="50" rx="8" fill="url(#linear-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                <text x="600" y="1265" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Output Projection (LM Head)</text>
+              </g>
+
+              <path class="flow-path path-linear-cv path-softmax" d="M 600,1285 L 600,1335" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="1310" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btv">B, T, V</text>
+
+              <!-- Softmax -->
+              <g id="node-llama-softmax" class="interactive-node" data-node="softmax">
+                <rect x="510" y="1335" width="180" height="50" rx="8" fill="url(#softmax-grad)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+                <text x="600" y="1365" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Softmax</text>
+              </g>
+
+              <path class="flow-path path-softmax" d="M 600,1385 L 600,1435" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+              <text x="612" y="1410" fill="#fff" font-size="12" font-weight="600" text-anchor="start" class="shape-txt" data-shape="btv">B, T, V</text>
+
+              <!-- Output probabilities -->
+              <text x="600" y="1455" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">Output probabilities</text>
+              <text x="600" y="1475" fill="#64748b" font-size="12" font-weight="500" text-anchor="middle">Next Token Prediction</text>
+            </g>
+
+            <!-- RESIDUAL CONNECTIONS (Absolute Coordinates) -->
+            <!-- Residual 1: bypasses RMSNorm 1 & Attention, adds at Add 1 -->
+            <path class="flow-path path-rmsnorm-bottom path-linear-cc path-residual-1 interactive-node" data-node="residual" d="M 600,470 L 865,470 L 865,1080 L 616,1080" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrow-residual)" style="cursor: pointer; pointer-events: stroke;"/>
+            <text x="850" y="462" fill="#94a3b8" font-size="10" font-weight="500" text-anchor="end" class="interactive-node" data-node="residual" style="cursor: pointer;">residual connection</text>
+
+            <!-- Residual 2: bypasses RMSNorm 2 & MLP, adds at Add 2 -->
+            <path class="flow-path path-rmsnorm-mid path-mlp-swiglu path-residual-2 interactive-node" data-node="residual" d="M 600,1135 L 880,1135 L 880,1340 L 616,1340" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrow-residual)" style="cursor: pointer; pointer-events: stroke;"/>
+            <text x="865" y="1127" fill="#94a3b8" font-size="10" font-weight="500" text-anchor="end" class="interactive-node" data-node="residual" style="cursor: pointer;">residual connection</text>
             </g>
 
           </svg>
