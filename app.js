@@ -122,10 +122,21 @@ pos_embeds = self.pos_emb(
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "Normalizes features across the channel dimension C. Crucial for training stability. Applies standard mean/variance normalization plus trainable scaling (gamma) and shifting (beta) parameters.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
-    code: `# Layer Normalization 1 (Pre-Attention)
-self.norm1 = LayerNorm(emb_dim)
+    code: `class LayerNorm(nn.Module):
+    def __init__(self, emb_dim):
+        super().__init__()
+        self.eps = 1e-5
+        self.scale = nn.Parameter(torch.ones(emb_dim))
+        self.shift = nn.Parameter(torch.zeros(emb_dim))
 
-# Stabilize inputs prior to self-attention
+    def forward(self, x):
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        norm_x = (x - mean) / torch.sqrt(var + self.eps)
+        return self.scale * norm_x + self.shift
+
+# Usage inside Transformer block:
+self.norm1 = LayerNorm(emb_dim)
 x = self.norm1(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
@@ -227,10 +238,21 @@ context_vec = self.out_proj(context_vec) # (B, T, C) -> (B, T, C)`,
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "The second LayerNorm in the block. Normalizes the output of the attention mechanism (after adding the residual connection) before passing it to the Feed Forward MLP.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
-    code: `# Layer Normalization 2 (Pre-MLP)
-self.norm2 = LayerNorm(emb_dim)
+    code: `class LayerNorm(nn.Module):
+    def __init__(self, emb_dim):
+        super().__init__()
+        self.eps = 1e-5
+        self.scale = nn.Parameter(torch.ones(emb_dim))
+        self.shift = nn.Parameter(torch.zeros(emb_dim))
 
-# Stabilize inputs prior to Feed-Forward MLP
+    def forward(self, x):
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        norm_x = (x - mean) / torch.sqrt(var + self.eps)
+        return self.scale * norm_x + self.shift
+
+# Usage inside Transformer block:
+self.norm2 = LayerNorm(emb_dim)
 x = self.norm2(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
@@ -263,10 +285,21 @@ x = self.layers(x) # (B, T, C) -> (B, T, C)`,
     formulaText: "LN(x) = (x - mean) / std * gamma + beta",
     desc: "A final normalization layer applied to the outputs of the N-th Transformer layer before they are projected back to vocabulary logits.",
     intuition: "Stabilizes training by standardizing feature ranges. Like normalizing audio volume levels so signals don't distort or fade away.",
-    code: `# Final layer normalization (Post-Transformer block stack)
-self.final_norm = LayerNorm(emb_dim)
+    code: `class LayerNorm(nn.Module):
+    def __init__(self, emb_dim):
+        super().__init__()
+        self.eps = 1e-5
+        self.scale = nn.Parameter(torch.ones(emb_dim))
+        self.shift = nn.Parameter(torch.zeros(emb_dim))
 
-# Standardize values before vocabulary projection
+    def forward(self, x):
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        norm_x = (x - mean) / torch.sqrt(var + self.eps)
+        return self.scale * norm_x + self.shift
+
+# Usage in GPTModel:
+self.final_norm = LayerNorm(emb_dim)
 x = self.final_norm(x) # (B, T, C) -> (B, T, C)`,
     inShapeSym: "(B, T, C)",
     outShapeSym: "(B, T, C)",
