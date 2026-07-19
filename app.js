@@ -15,8 +15,7 @@ let state = {
 let hideTimeout = null;
 
 const demoSentences = [
-  { raw: "Robot must obey order", tokens: ["Robot", "must", "obey", "order"], ids: [12043, 1416, 26978, 1504] },
-  { raw: "AI is powerful tool", tokens: ["AI", "is", "powerful", "tool"], ids: [9552, 318, 3665, 1787] },
+  { raw: "AI is a powerful tool", tokens: ["AI", "is", "a", "powerful", "tool"], ids: [9552, 318, 257, 3665, 1787] },
   { raw: "Llama is cute animal", tokens: ["Llama", "is", "cute", "animal"], ids: [3429, 318, 12836, 4429] },
   { raw: "Learning math is fun", tokens: ["Learning", "math", "is", "fun"], ids: [14339, 9364, 318, 1257] },
   { raw: "Data science is cool", tokens: ["Data", "science", "is", "cool"], ids: [10214, 5328, 318, 3815] },
@@ -30,7 +29,8 @@ const demoSentences = [
   { raw: "Let it go now", tokens: ["Let", "it", "go", "now"], ids: [1424, 340, 467, 823] },
   { raw: "Time waits for none", tokens: ["Time", "waits", "for", "none"], ids: [12523, 21829, 329, 5815] },
   { raw: "Stay humble stay focus", tokens: ["Stay", "humble", "stay", "focus"], ids: [22105, 19283, 7421, 2381] },
-  { raw: "Success needs hard work", tokens: ["Success", "needs", "hard", "work"], ids: [20423, 2931, 2058, 670] }
+  { raw: "Success needs hard work", tokens: ["Success", "needs", "hard", "work"], ids: [20423, 2931, 2058, 670] },
+  { raw: "Robot must obey order", tokens: ["Robot", "must", "obey", "order"], ids: [12043, 1416, 26978, 1504] }
 ];
 
 // Layer Definitions for Inspector
