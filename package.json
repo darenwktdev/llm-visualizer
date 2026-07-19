@@ -1,7 +1,7 @@
 {
-  "name": "gpt2-visualizer",
+  "name": "llm-visualizer",
   "version": "1.0.0",
-  "description": "GPT-2 Interactive Architecture Visualizer",
+  "description": "LLM Interactive Architecture Visualizer",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
