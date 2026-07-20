@@ -172,7 +172,6 @@ body {
   display: flex;
   flex: 1;
   overflow: hidden;
-  height: calc(100vh - var(--header-height));
 }
 
 /* Sidebar */
@@ -1067,4 +1066,193 @@ details[open] .params-summary::before {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 0.3rem;
+}
+
+/* --- RESPONSIVE LAYOUT & CONTROLS --- */
+
+/* Header Action Button (only visible on mobile/tablet) */
+.header-action-btn {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: rgba(30, 41, 59, 0.6);
+  border: 1px solid var(--panel-border);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.header-action-btn:hover {
+  background-color: rgba(99, 102, 241, 0.2);
+  border-color: var(--accent-color);
+}
+
+.header-action-btn svg {
+  color: var(--accent-color);
+}
+
+/* Close Buttons */
+.close-sidebar-btn,
+.close-inspector-btn {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border);
+  color: var(--text-secondary);
+  font-size: 20px;
+  display: none; /* Only shown on mobile/tablet */
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease;
+}
+
+.close-sidebar-btn:hover,
+.close-inspector-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--text-primary);
+}
+
+/* Tablet Layout (<= 992px) */
+@media (max-width: 992px) {
+  .header-action-btn {
+    display: flex;
+  }
+  
+  .close-sidebar-btn {
+    display: flex;
+  }
+  
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 340px;
+    z-index: 999;
+    padding-top: 4.5rem; /* Space for close button */
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: none;
+    border-right: 1px solid var(--panel-border);
+    height: 100vh;
+  }
+  
+  .sidebar.open {
+    transform: translateX(0);
+    box-shadow: 10px 0 40px rgba(0, 0, 0, 0.7);
+  }
+  
+  .sidebar-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 998;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  
+  .sidebar-overlay.active {
+    display: block;
+    opacity: 1;
+  }
+}
+
+/* Mobile Layout (<= 768px) */
+@media (max-width: 768px) {
+  .app-header {
+    height: auto;
+    padding: 1rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+  
+  .logo-area {
+    justify-content: space-between;
+  }
+  
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+  
+  .header-controls .toggle-container {
+    flex: 1;
+    min-width: 130px;
+    justify-content: center;
+  }
+  
+  .sidebar {
+    width: 300px;
+  }
+
+  /* Bottom sheet style for Inspector on mobile */
+  .inspector {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-height: 60vh !important;
+    border-radius: 20px 20px 0 0 !important;
+    transform: translateY(100%) !important;
+    border-top: 1px solid var(--panel-border) !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6) !important;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease !important;
+    display: none;
+    opacity: 0;
+    padding-top: 3.5rem !important; /* Make room for close button */
+  }
+  
+  .inspector.active-popup {
+    transform: translateY(0) !important;
+    opacity: 1 !important;
+    display: flex !important;
+  }
+
+  .close-inspector-btn {
+    display: flex;
+  }
+  
+  .visualizer-container {
+    padding: 1rem;
+  }
+}
+
+/* Very narrow devices (<= 480px) */
+@media (max-width: 480px) {
+  .sidebar {
+    width: 100%;
+  }
+  
+  .header-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .header-controls .toggle-container {
+    width: 100%;
+    margin-right: 0 !important;
+  }
 }

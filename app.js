@@ -466,14 +466,14 @@ prompts = [
     calcFn: (s) => 0
   },
   tokenizer: {
-    name: "SentencePiece BPE Tokenizer",
+    name: "Tiktoken BPE Tokenizer",
     badge: "TOKENIZER",
-    formula: "\\text{Tokens} = \\text{SentencePiece}(\\text{Text})",
-    formulaText: "Tokens = SentencePiece(Text) (uses vocab size V=32000)",
-    desc: "Splits raw string sentences into subword tokens based on the SentencePiece vocabulary of size V = 32000.",
-    intuition: "Splits strings into standardized subword segments. It has a smaller vocabulary size than GPT-2 (32,000 vs 50,257) but is highly optimized for multiple languages.",
-    code: `from transformers import LlamaTokenizer
-tokenizer = LlamaTokenizer.from_pretrained("meta-llama/Llama-2-7b-hf")`,
+    formula: "\\text{Tokens} = \\text{Tiktoken}(\\text{Text})",
+    formulaText: "Tokens = Tiktoken(Text) (uses vocab size V=128256)",
+    desc: "Splits raw string sentences into subword tokens based on the Tiktoken vocabulary of size V = 128256 used by LLaMA 3.",
+    intuition: "Splits strings into standardized subword segments. LLaMA 3 uses a much larger vocabulary size (128,256) than LLaMA 2 (32,000) or GPT-2 (50,257) for better multilingual representation.",
+    code: `from transformers import AutoTokenizer
+tokenizer = AutoTokenizer.from_pretrained("meta-llama/Meta-Llama-3-8B")`,
     calcSym: "0",
     calcFn: (s) => 0
   },
@@ -494,7 +494,7 @@ tokenized_words = [tokenizer.tokenize(p) for p in prompts]`,
     badge: "TENSOR",
     formula: "x \\in \\mathbb{Z}^{B \\times T}",
     formulaText: "x = matrix of vocab indices of shape (B, T)",
-    desc: "Maps tokens to their unique vocabulary index integer. LLaMA 2 maps tokens to indices between 0 and 31999. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>Mapped numerical token IDs: <code>[3429, 318, 12836, 0, 0]</code>.</div>",
+    desc: "Maps tokens to their unique vocabulary index integer. LLaMA 3 maps tokens to indices between 0 and 128255. <div class=\"desc-example-section\"><span class=\"desc-example-label\">Example</span>Mapped numerical token IDs: <code>[3429, 318, 12836, 0, 0]</code>.</div>",
     intuition: "Integers representing tokens, ready for the embedding matrix lookup.",
     code: `input_ids = tokenizer(prompts, return_tensors="pt", padding=True).input_ids`,
     calcSym: "0",
@@ -505,7 +505,7 @@ tokenized_words = [tokenizer.tokenize(p) for p in prompts]`,
     badge: "EMBEDDING",
     formula: "y = \\text{Lookup}(x) \\cdot W_e",
     formulaText: "y = Lookup(x, W_e)  (maps token ID to embedding coordinate)",
-    desc: "Maps discrete token IDs to dense vectors of dimension C = 4096. Note: LLaMA 2 does NOT add positional embeddings at this stage.",
+    desc: "Maps discrete token IDs to dense vectors of dimension C = 4096. Note: LLaMA 3 does NOT add positional embeddings at this stage.",
     intuition: "Looks up word concept coordinates in a 4096-dimensional space. Unlike GPT-2, positional information is added later inside attention using Rotary Embeddings (RoPE).",
     code: `# Word token embedding table (C = 4096)
 self.embed_tokens = nn.Embedding(vocab_size, dim)
@@ -546,7 +546,7 @@ x = self.attention_norm(x)`,
     badge: "LINEAR",
     formula: "Q = x \\cdot W_q, \\quad K = x \\cdot W_k, \\quad V = x \\cdot W_v",
     formulaText: "Q = x * W_q, K = x * W_k, V = x * W_v",
-    desc: "Projects embeddings to Query, Key, and Value vectors. LLaMA 2 uses Grouped-Query Attention (GQA) with 32 Query heads but only 8 Key and Value heads. Query heads are divided into 8 groups of 4; all Query heads in a group share a single Key and Value head to reduce memory bandwidth bottleneck.",
+    desc: "Projects embeddings to Query, Key, and Value vectors. LLaMA 3 uses Grouped-Query Attention (GQA) with 32 Query heads but only 8 Key and Value heads. Query heads are divided into 8 groups of 4; all Query heads in a group share a single Key and Value head to reduce memory bandwidth bottleneck.",
     intuition: "Calculates the Q, K, and V coordinates. By using only 8 Key/Value heads for 32 Query heads, the model loads 4x less key-value data during text generation, accelerating inference.",
     code: `# Key, Query, Value projections (GQA style)
 self.q_proj = nn.Linear(dim, n_heads * head_dim, bias=False)
@@ -822,7 +822,7 @@ function updateInputBlocksText() {
   const T = state.T;
   
   // Select active elements to update depending on active model
-  const isLlama = state.model === 'llama2';
+  const isLlama = state.model === 'llama3';
   
   const rawId = isLlama ? 'node-llama-raw-input' : 'node-raw-input';
   const tokensId = isLlama ? 'node-llama-tokenized-strings' : 'node-tokenized-strings';
@@ -1012,7 +1012,7 @@ function updateModelCalculations() {
     
     // Output Projection cv:
     outputProjParams = tieEmbed ? 0 : (cVal * vVal + vVal); // shared weight (0 parameters) vs independent projection
-  } else if (state.model === 'llama2') {
+  } else if (state.model === 'llama3') {
     embedParams = (vVal * cVal); // Only Word Embeddings (untied, no positional embeddings in base table)
     
     // Single Layer calculations:
@@ -1104,7 +1104,7 @@ function updateModelCalculations() {
         <span>${formatPrecise(totalParams)}</span>
       </div>
     `;
-  } else if (state.model === 'llama2') {
+  } else if (state.model === 'llama3') {
     const hiddenDim = Math.floor(8 * cVal / 3);
     breakdownHtml = `
       <div class="breakdown-row" style="font-weight: 600; color: #fff; margin-top: 0.2rem;">
@@ -1555,7 +1555,7 @@ function switchModel(modelName) {
   state.model = modelName;
   
   const gpt2Diag = document.getElementById('gpt2-diagram');
-  const llamaDiag = document.getElementById('llama2-diagram');
+  const llamaDiag = document.getElementById('llama3-diagram');
   const sharingRow = document.getElementById('param-sharing').closest('.checkbox-card');
   
   if (modelName === 'gpt2') {
@@ -1572,12 +1572,12 @@ function switchModel(modelName) {
     document.getElementById('param-sharing').disabled = false;
     
     layerMetadata = gpt2Metadata;
-  } else if (modelName === 'llama2') {
+  } else if (modelName === 'llama3') {
     if (gpt2Diag) gpt2Diag.classList.add('hidden');
     if (llamaDiag) llamaDiag.classList.remove('hidden');
     
     updateInputAttributes('param-c', { min: 512, max: 8192, step: 512, value: 4096 });
-    updateInputAttributes('param-v', { min: 1000, max: 100000, step: 1000, value: 32000 });
+    updateInputAttributes('param-v', { min: 1000, max: 150000, step: 1, value: 128256 });
     updateInputAttributes('param-h', { min: 8, max: 64, step: 8, value: 32 });
     updateInputAttributes('param-n', { min: 8, max: 80, step: 4, value: 32 });
     
@@ -1593,6 +1593,33 @@ function switchModel(modelName) {
 
 // Setup Event Listeners
 function setupListeners() {
+  // Sidebar toggling for responsive layout
+  const sidebar = document.querySelector('.sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+  const toggleBtn = document.getElementById('toggle-sidebar-btn');
+  const closeBtn = document.getElementById('close-sidebar-btn');
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      sidebar.classList.add('open');
+      overlay.classList.add('active');
+    });
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('active');
+    });
+  }
+
+  if (overlay) {
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('active');
+    });
+  }
+
   // Model Selector
   document.getElementById('model-select').addEventListener('change', (e) => {
     switchModel(e.target.value);
@@ -2250,8 +2277,11 @@ function getCustomVisualizationHTML(nodeKey, state) {
   if (nodeKey === 'attn_slice' || nodeKey === 'attn_slice_rope') {
     return generateQkvSliceVisHTML(state);
   }
-  if (nodeKey === 'feed_forward' || nodeKey === 'mlp_swiglu') {
+  if (nodeKey === 'feed_forward') {
     return generateMLPProjHTML(state);
+  }
+  if (nodeKey === 'mlp_swiglu') {
+    return generateSwiGLUProjHTML(state);
   }
   if (['attn_head', 'attn_head_gqa', 'attn_matmul_bottom', 'attn_scale', 'attn_mask', 'attn_softmax', 'attn_matmul_top'].includes(nodeKey)) {
     return generateAttentionVisHTML(nodeKey, state);
@@ -3165,6 +3195,346 @@ function generateMLPProjHTML(state) {
           </div>
         </div>
         
+      </div>
+    </div>
+  `;
+}
+
+function generateSwiGLUProjHTML(state) {
+  const tokenLabels = ["AI", "is", "a", "double", "edged"];
+  const C_in_cols = 64;
+  const H_cols = 170;
+  const showRows = 6;
+
+  function getWeights(rowIdx, count) {
+    const weights = [];
+    for (let i = 0; i < count; i++) {
+      const val = Math.sin((i - rowIdx * 9) * 0.22) * Math.cos((i + rowIdx * 14) * 0.08);
+      weights.push(0.02 + ((val + 1.0) / 2.0) * 0.96);
+    }
+    return weights;
+  }
+
+  const H_actual = Math.floor(8 * state.C / 3);
+
+  // Generate grids
+  // GATE (W1): Input X
+  let xInputHTML = '';
+  for (let t = 0; t < state.T; t++) {
+    const opacities = getWeights(t, C_in_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < C_in_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(255, 255, 255, ${opacities[c]}); border-radius: 0 !important; width: 3px; height: 6px; margin: 0;"></span>`;
+    }
+    xInputHTML += `
+      <tr style="height: 6px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 6px;">t${t+1}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // GATE (W1): Weights W1 (C, H)
+  let w1WeightHTML = '';
+  for (let r = 0; r < showRows; r++) {
+    const opacities = getWeights(r + 2, H_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < H_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(255, 255, 255, ${opacities[c]}); border-radius: 0 !important; width: 1.2px; height: 5px; margin: 0;"></span>`;
+    }
+    w1WeightHTML += `
+      <tr style="height: 5px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-secondary); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 5px;">in_${r}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // GATE (W1): Activated Output G = SiLU(X * W1)
+  let gOutputHTML = '';
+  for (let t = 0; t < state.T; t++) {
+    const opacities = getWeights(t + 4, H_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < H_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(96, 165, 250, ${opacities[c]}); border-radius: 0 !important; width: 1.2px; height: 6px; margin: 0;"></span>`;
+    }
+    gOutputHTML += `
+      <tr style="height: 6px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 6px;">t${t+1}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // UP (W3): Weights W3 (C, H)
+  let w3WeightHTML = '';
+  for (let r = 0; r < showRows; r++) {
+    const opacities = getWeights(r + 8, H_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < H_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(255, 255, 255, ${opacities[c]}); border-radius: 0 !important; width: 1.2px; height: 5px; margin: 0;"></span>`;
+    }
+    w3WeightHTML += `
+      <tr style="height: 5px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-secondary); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 5px;">in_${r}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // UP (W3): Output U = X * W3
+  let uOutputHTML = '';
+  for (let t = 0; t < state.T; t++) {
+    const opacities = getWeights(t + 6, H_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < H_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(52, 211, 153, ${opacities[c]}); border-radius: 0 !important; width: 1.2px; height: 6px; margin: 0;"></span>`;
+    }
+    uOutputHTML += `
+      <tr style="height: 6px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 6px;">t${t+1}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // GATING: Element-wise Mult (G * U)
+  let gatedHTML = '';
+  for (let t = 0; t < state.T; t++) {
+    const gOpacities = getWeights(t + 4, H_cols);
+    const uOpacities = getWeights(t + 6, H_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < H_cols; c++) {
+      const prod = gOpacities[c] * uOpacities[c];
+      cellsHTML += `<span class="cell" style="background-color: rgba(167, 139, 250, ${prod}); border-radius: 0 !important; width: 1.2px; height: 6px; margin: 0;"></span>`;
+    }
+    gatedHTML += `
+      <tr style="height: 6px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 6px;">t${t+1}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // DOWN (W2): Weights W2 (H, C)
+  let w2WeightHTML = '';
+  for (let r = 0; r < showRows; r++) {
+    const opacities = getWeights(r + 14, C_in_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < C_in_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(255, 255, 255, ${opacities[c]}); border-radius: 0 !important; width: 3px; height: 5px; margin: 0;"></span>`;
+    }
+    w2WeightHTML += `
+      <tr style="height: 5px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-secondary); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 5px;">in_${r}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  // DOWN (W2): Final Output Y
+  let finalOutputHTML = '';
+  for (let t = 0; t < state.T; t++) {
+    const opacities = getWeights(t + 10, C_in_cols);
+    let cellsHTML = '';
+    for (let c = 0; c < C_in_cols; c++) {
+      cellsHTML += `<span class="cell" style="background-color: rgba(255, 255, 255, ${opacities[c]}); border-radius: 0 !important; width: 3px; height: 6px; margin: 0;"></span>`;
+    }
+    finalOutputHTML += `
+      <tr style="height: 6px; border: none; padding: 0; margin: 0;">
+        <td style="width: 20px; font-size: 6px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 3px; border: none; background: transparent; line-height: 6px;">t${t+1}</td>
+        <td style="padding: 0; margin: 0; border: none; line-height: 0;">
+          <div style="display: flex; gap: 0;">${cellsHTML}</div>
+        </td>
+      </tr>
+    `;
+  }
+
+  return `
+    <div class="embed-vis-container" style="gap: 8px; overflow-y: auto; max-height: 480px; padding-right: 4px;">
+      <div class="vis-title">SwiGLU MLP Block Visualizer</div>
+      
+      <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
+        
+        <!-- STEP I: Parallel Projections (W1 & W3) -->
+        <div style="border: 1px dashed rgba(255,255,255,0.08); border-radius: 6px; padding: 6px; background: rgba(255,255,255,0.015);">
+          <div style="font-size: 8.5px; font-weight: bold; color: #60a5fa; margin-bottom: 6px; text-transform: uppercase; font-family: var(--font-mono); text-align: center;">
+            Step 1: Parallel Projection & Gating
+          </div>
+          
+          <div style="display: flex; gap: 8px; width: 100%;">
+            <!-- Gate Branch (W1) -->
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <div style="font-size: 7px; font-weight: bold; color: #60a5fa; text-align: center; text-transform: uppercase;">
+                Branch A: Gate &amp; SiLU
+              </div>
+              
+              <div class="tensor-section">
+                <div class="vis-vector-label" style="text-align: left; font-size: 7px; color: var(--text-muted)">
+                  Input X (${state.B}, ${state.T}, C)
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${xInputHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+              
+              <div style="text-align: center; font-size: 8px; color: var(--text-muted);">&times;</div>
+              
+              <div class="tensor-section">
+                <div class="vis-matrix-label" style="text-align: left; font-size: 7px; color: var(--text-muted)">
+                  Gate Weights W1 (C, H) &rarr; (${state.C}, ${H_actual})
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${w1WeightHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+              
+              <div style="text-align: center; font-size: 8px; color: var(--text-muted);">= SiLU</div>
+              
+              <div class="tensor-section">
+                <div class="vis-output-label" style="text-align: left; font-size: 7px; color: #60a5fa">
+                  Gate Activations G (${state.B}, ${state.T}, H)
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${gOutputHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Up Branch (W3) -->
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <div style="font-size: 7px; font-weight: bold; color: #34d399; text-align: center; text-transform: uppercase;">
+                Branch B: Up-Projection
+              </div>
+              
+              <div class="tensor-section">
+                <div class="vis-vector-label" style="text-align: left; font-size: 7px; color: var(--text-muted)">
+                  Input X (${state.B}, ${state.T}, C)
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${xInputHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+              
+              <div style="text-align: center; font-size: 8px; color: var(--text-muted);">&times;</div>
+              
+              <div class="tensor-section">
+                <div class="vis-matrix-label" style="text-align: left; font-size: 7px; color: var(--text-muted)">
+                  Up Weights W3 (C, H) &rarr; (${state.C}, ${H_actual})
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${w3WeightHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+              
+              <div style="text-align: center; font-size: 8px; color: var(--text-muted);">=</div>
+              
+              <div class="tensor-section">
+                <div class="vis-output-label" style="text-align: left; font-size: 7px; color: #34d399">
+                  Up Activations U (${state.B}, ${state.T}, H)
+                </div>
+                <div class="vis-matrix-grid" style="padding: 3px;">
+                  <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                    <tbody>${uOutputHTML}</tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP II: Hadamard Product Gating -->
+        <div style="border: 1px dashed rgba(255,255,255,0.08); border-radius: 6px; padding: 6px; background: rgba(255,255,255,0.015);">
+          <div style="font-size: 8.5px; font-weight: bold; color: #a78bfa; margin-bottom: 6px; text-transform: uppercase; font-family: var(--font-mono); text-align: center;">
+            Step 2: Element-wise Gating (Gate &otimes; Up)
+          </div>
+          
+          <div class="tensor-section">
+            <div class="vis-vector-label" style="text-align: left; font-size: 7px; color: var(--text-muted)">
+              Hadamard Product of activated Gate and Up branches &rarr; (${state.B}, ${state.T}, ${H_actual})
+            </div>
+            <div class="vis-matrix-grid" style="padding: 4px;">
+              <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                <tbody>${gatedHTML}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP III: DOWN-PROJECTION -->
+        <div style="border: 1px dashed rgba(255,255,255,0.08); border-radius: 6px; padding: 6px; background: rgba(255,255,255,0.015);">
+          <div style="font-size: 8.5px; font-weight: bold; color: #f43f5e; margin-bottom: 6px; text-transform: uppercase; font-family: var(--font-mono); text-align: center;">
+            Step 3: Down-Projection (Contraction, H &rarr; C)
+          </div>
+          
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <!-- Gated input -->
+            <div class="tensor-section">
+              <div class="vis-vector-label" style="text-align: left; font-size: 7.5px; color: var(--text-muted)">
+                Gated intermediate (${state.B}, ${state.T}, H) &rarr; (${state.B}, ${state.T}, ${H_actual})
+              </div>
+              <div class="vis-matrix-grid" style="padding: 4px;">
+                <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                  <tbody>${gatedHTML}</tbody>
+                </table>
+              </div>
+            </div>
+            
+            <div style="text-align: center; font-size: 8px; color: var(--text-muted); margin: -2px 0;">&times;</div>
+            
+            <!-- Weights -->
+            <div class="tensor-section">
+              <div class="vis-matrix-label" style="text-align: left; font-size: 7.5px; color: var(--text-muted)">
+                Down weights W2 (H, C) &rarr; (${H_actual}, ${state.C})
+              </div>
+              <div class="vis-matrix-grid" style="padding: 4px;">
+                <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                  <tbody>${w2WeightHTML}</tbody>
+                </table>
+              </div>
+              <div class="vis-dots-note" style="font-size: 6px;">&bull;&bull;&bull; (${H_actual - showRows} more rows)</div>
+            </div>
+            
+            <div style="text-align: center; font-size: 8px; color: var(--text-muted); margin: -2px 0;">=</div>
+            
+            <!-- Output Y -->
+            <div class="tensor-section">
+              <div class="vis-output-label" style="text-align: left; font-size: 7.5px; font-weight: bold; color: #10b981">
+                Final MLP output Y (${state.B}, ${state.T}, C) &rarr; (${state.B}, ${state.T}, ${state.C})
+              </div>
+              <div class="vis-matrix-grid" style="padding: 4px;">
+                <table style="border-collapse: collapse; width: 100%; border: none; background: transparent; table-layout: fixed;">
+                  <tbody>${finalOutputHTML}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
   `;

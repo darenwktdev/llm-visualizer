@@ -27,13 +27,21 @@
             <span>LLM</span>
             <select id="model-select" class="model-select-dropdown">
               <option value="gpt2" selected>GPT-2 (Small)</option>
-              <option value="llama2">LLaMA 2 (7B)</option>
+              <option value="llama3">LLaMA 3 (8B)</option>
             </select>
           </h1>
           <p>Interactive Architecture Explorer</p>
         </div>
       </div>
       <div class="header-controls">
+        <button id="toggle-sidebar-btn" class="header-action-btn" aria-label="Toggle Configuration">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Configure</span>
+        </button>
         <div class="toggle-container" style="margin-right: 12px;">
           <span class="toggle-label">Params:</span>
           <button id="toggle-params-btn" class="toggle-btn active">Show Params</button>
@@ -49,6 +57,7 @@
     <div class="main-layout">
       <!-- Sidebar Panel -->
       <aside class="sidebar">
+        <button class="close-sidebar-btn" id="close-sidebar-btn" aria-label="Close sidebar">&times;</button>
         <section class="panel-section">
           <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Model Configuration</h2>
           <div class="config-controls">
@@ -576,7 +585,7 @@
             </g>
             </g>
 
-            <g id="llama2-diagram" class="model-diagram hidden">
+            <g id="llama3-diagram" class="model-diagram hidden">
             <!-- TOKENIZER FLOW (Top of SVG) -->
             <!-- Raw text input block -->
             <g id="node-llama-raw-input" class="interactive-node" data-node="raw_input">
@@ -766,6 +775,7 @@
 
         <!-- Floating Inspector Panel Popup -->
         <section class="inspector">
+          <button class="close-inspector-btn" id="close-inspector-btn" aria-label="Close details">&times;</button>
           <div class="inspector-card">
             <div class="inspector-header">
               <span class="layer-badge" id="insp-badge">LINEAR</span>
@@ -817,6 +827,7 @@
       </main>
     </div>
   </div>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
   <script src="app.js?v=112"></script>
 </body>
