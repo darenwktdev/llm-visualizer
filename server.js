@@ -18,6 +18,11 @@ const server = http.createServer((req, res) => {
   const urlPath = req.url.split('?')[0];
   let filePath = path.join(__dirname, urlPath === '/' ? 'index.html' : urlPath);
   
+  // SPA route fallback: serve index.html for directory/clean paths without file extensions
+  if (path.extname(filePath) === '') {
+    filePath = path.join(__dirname, 'index.html');
+  }
+  
   const extname = path.extname(filePath);
   let contentType = MIME_TYPES[extname] || 'application/octet-stream';
 

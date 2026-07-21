@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css">
   <!-- KaTeX JS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=112">
+  <link rel="stylesheet" href="style.css?v=120">
 </head>
 <body>
   <div class="app-container">
@@ -32,6 +32,25 @@
           </h1>
           <p>Interactive Architecture Explorer</p>
         </div>
+      </div>
+      <div class="header-tabs">
+        <button id="tab-btn-architecture" class="tab-btn active" data-tab="architecture">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
+          </svg>
+          <span>Architecture</span>
+        </button>
+        <button id="tab-btn-distributed" class="tab-btn" data-tab="distributed">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
+            <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
+            <line x1="6" y1="6" x2="6.01" y2="6" stroke-width="3" stroke-linecap="round"/>
+            <line x1="6" y1="18" x2="6.01" y2="18" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span>3D Distributed Training</span>
+        </button>
       </div>
       <div class="header-controls">
         <button id="toggle-sidebar-btn" class="header-action-btn" aria-label="Toggle Configuration">
@@ -58,7 +77,7 @@
       <!-- Sidebar Panel -->
       <aside class="sidebar">
         <button class="close-sidebar-btn" id="close-sidebar-btn" aria-label="Close sidebar">&times;</button>
-        <section class="panel-section">
+        <section class="panel-section" id="config-section-architecture">
           <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Model Configuration</h2>
           <div class="config-controls">
             <div class="control-group">
@@ -112,7 +131,7 @@
           </div>
         </section>
 
-        <section class="panel-section stats-section">
+        <section class="panel-section stats-section" id="stats-section-architecture">
           <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>Model Statistics</h2>
           <div class="stats-grid">
             <div class="stat-card full-width" id="total-params-card">
@@ -165,14 +184,119 @@
           </div>
         </section>
 
-        <section class="panel-section tips-section">
+        <!-- Parallelism Configuration -->
+        <section class="panel-section hidden" id="config-section-distributed">
+          <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><line x1="9" y1="22" x2="9" y2="2"/><line x1="15" y1="22" x2="15" y2="2"/><line x1="2" y1="9" x2="22" y2="9"/><line x1="2" y1="15" x2="22" y2="15"/></svg></span>Parallelism Config</h2>
+          <div class="config-controls">
+            <div class="control-group">
+              <div class="control-label">
+                <span>Batch Size (B)</span>
+                <span class="value-display" id="val-dist-b">2</span>
+              </div>
+              <input type="range" id="param-dist-b" min="1" max="16" value="2" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Context Window (T)</span>
+                <span class="value-display" id="val-dist-t">1,024 (1k)</span>
+              </div>
+              <input type="range" id="param-dist-t" min="0" max="10" value="0" step="1">
+            </div>
+            <div class="control-group">
+              <div class="control-label">
+                <span>Data Parallel (DP)</span>
+                <span class="value-display" id="val-dp">2</span>
+              </div>
+              <input type="range" id="param-dp" min="1" max="16" value="2" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Tensor Parallel (TP)</span>
+                <span class="value-display" id="val-tp">2</span>
+              </div>
+              <input type="range" id="param-tp" min="1" max="8" value="2" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Pipeline Parallel (PP)</span>
+                <span class="value-display" id="val-pp">2</span>
+              </div>
+              <input type="range" id="param-pp" min="1" max="8" value="2" step="1">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Target Accelerator</span>
+              </div>
+              <select id="dist-accelerator-select" class="model-select-dropdown" style="width: 100%; margin-top: 6px;">
+                <option value="nvidia-h100-80">NVIDIA H100 SXM (80GB)</option>
+                <option value="nvidia-a100-80" selected>NVIDIA A100 SXM (80GB)</option>
+                <option value="nvidia-a100-40">NVIDIA A100 PCIe (40GB)</option>
+                <option value="nvidia-h200-141">NVIDIA H200 SXM (141GB)</option>
+                <option value="nvidia-b200-192">NVIDIA B200 (192GB)</option>
+                <option value="nvidia-l4-24">NVIDIA L4 (24GB)</option>
+                <option value="nvidia-t4-16">NVIDIA T4 (16GB)</option>
+                <option value="google-tpu-v4-32">Google TPU v4 (32GB)</option>
+                <option value="google-tpu-v5p-95">Google TPU v5p (95GB)</option>
+                <option value="google-tpu-v5e-16">Google TPU v5e (16GB)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Total GPUs Required</span>
+                <span class="value-display text-emerald" id="val-gpus">8</span>
+              </div>
+              <div class="dp-auto-text">Calculated as: TP &times; PP &times; DP</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Distributed Statistics -->
+        <section class="panel-section stats-section hidden" id="stats-section-distributed">
+          <h2><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>Distributed Stats</h2>
+          <div class="stats-grid">
+            <div class="stat-card full-width">
+              <div class="stat-num" id="stat-mem-per-gpu">15.4 GB</div>
+              <div class="stat-label">Memory footprint per GPU</div>
+              <details class="params-details">
+                <summary class="params-summary">Show Memory Breakdown</summary>
+                <div class="params-breakdown" id="breakdown-mem-per-gpu">
+                  <!-- Filled dynamically -->
+                </div>
+              </details>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-tp-comm">12.5 MB</div>
+              <div class="stat-label">TP Comm / Layer (fwd)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-pp-comm">3.1 MB</div>
+              <div class="stat-label">PP Stage P2P Comm</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-dp-comm">248 MB</div>
+              <div class="stat-label">DP Grad All-Reduce</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-pp-bubble">12.5%</div>
+              <div class="stat-label">Pipeline Bubble Ratio</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section tips-section" id="tips-section-architecture">
           <p class="guide-tip"><strong>💡 Tip:</strong> Hover over any block in the architecture diagram to inspect its equations, parameter shapes, weights, and detailed explanation.</p>
         </section>
       </aside>
 
       <!-- Main Visualizer Area -->
       <main class="visualizer-container">
-        <div class="diagram-scroller">
+        <div id="architecture-view">
+          <div class="diagram-scroller">
           <svg class="architecture-svg" viewBox="0 0 1000 1980" width="1000" height="1980">
             <!-- Definitions & Gradients -->
             <defs>
@@ -824,11 +948,69 @@
             </div>
           </div>
         </section>
-      </main>
+      </div> <!-- end architecture-view -->
+
+      <!-- 3D Distributed Training View -->
+      <div id="distributed-view" class="hidden">
+
+
+        <!-- Main Topology Layout -->
+        <div class="dist-main-content">
+          <div class="gpu-grid-container" style="overflow: auto;">
+            <h3 class="view-title">3D Parallelism Architectural Sharding Map</h3>
+            <p class="view-subtitle">Move mouse over the sharded tensor blocks or pipeline bounding boxes to inspect their GPU properties.</p>
+            
+            <div id="distributed-svg-container" style="width: 100%; display: flex; justify-content: center; align-items: start;">
+              <!-- Dynamically populated SVG goes here -->
+            </div>
+          </div>
+
+          <!-- Shard Inspector Panel -->
+          <div class="gpu-inspector-panel" id="shard-inspector-panel">
+            <div class="gpu-inspector-header">
+              <span class="gpu-badge" id="shard-insp-badge">GPU SHARD</span>
+              <h3 id="shard-insp-name">Inspect Shard</h3>
+            </div>
+            
+            <div class="gpu-inspector-body">
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">GPU Rank Index</span>
+                <span class="gpu-info-val" id="shard-insp-gpu">-</span>
+              </div>
+              
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">3D Index Coordinate</span>
+                <span class="gpu-info-val" id="shard-insp-coord">PP: -, TP: -, DP: -</span>
+              </div>
+
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">Layer name / Type</span>
+                <span class="gpu-info-val" id="shard-insp-layer">-</span>
+              </div>
+
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">Local Data Batch Slice</span>
+                <div class="gpu-tensor-val font-mono" id="shard-insp-data-range">-</div>
+              </div>
+
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">Local Tensor Dimensions</span>
+                <div class="gpu-tensor-val font-mono" id="shard-insp-shape">-</div>
+              </div>
+
+              <div class="gpu-info-row">
+                <span class="gpu-info-label">Sharded Weights Memory</span>
+                <div class="gpu-tensor-val font-mono" id="shard-insp-mem" style="color: var(--emerald);">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
     </div>
   </div>
   <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
-  <script src="app.js?v=112"></script>
+  <script src="app.js?v=120"></script>
 </body>
 </html>

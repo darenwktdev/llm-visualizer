@@ -11,6 +11,44 @@ let state = {
   displayMode: 'values' // 'values' or 'symbols'
 };
 
+// Distributed Training State
+const ACCELERATORS = {
+  'nvidia-h100-80': { name: 'NVIDIA H100 SXM', memBytes: 80 * 1e9, type: 'GPU' },
+  'nvidia-a100-80': { name: 'NVIDIA A100 SXM', memBytes: 80 * 1e9, type: 'GPU' },
+  'nvidia-a100-40': { name: 'NVIDIA A100 PCIe', memBytes: 40 * 1e9, type: 'GPU' },
+  'nvidia-h200-141': { name: 'NVIDIA H200 SXM', memBytes: 141 * 1e9, type: 'GPU' },
+  'nvidia-b200-192': { name: 'NVIDIA B200', memBytes: 192 * 1e9, type: 'GPU' },
+  'nvidia-l4-24': { name: 'NVIDIA L4', memBytes: 24 * 1e9, type: 'GPU' },
+  'nvidia-t4-16': { name: 'NVIDIA T4', memBytes: 16 * 1e9, type: 'GPU' },
+  'google-tpu-v4-32': { name: 'Google TPU v4', memBytes: 32 * 1e9, type: 'TPU' },
+  'google-tpu-v5p-95': { name: 'Google TPU v5p', memBytes: 95 * 1e9, type: 'TPU' },
+  'google-tpu-v5e-16': { name: 'Google TPU v5e', memBytes: 16 * 1e9, type: 'TPU' }
+};
+
+const CONTEXT_LENGTH_VALUES = [
+  1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576
+];
+
+const CONTEXT_LENGTH_LABELS = [
+  '1,024 (1k)', '2,048 (2k)', '4,096 (4k)', '8,192 (8k)', '16,384 (16k)',
+  '32,768 (32k)', '65,536 (64k)', '131,072 (128k)', '262,144 (256k)',
+  '524,288 (512k)', '1,048,576 (1M)'
+];
+
+let distState = {
+  activeTab: 'architecture',
+  gpus: 8,
+  tp: 2,
+  pp: 2,
+  dp: 2,
+  T: 1024,
+  selectedAccelerator: 'nvidia-a100-80',
+  selectedGpu: 0,
+  isSimulating: false,
+  simInterval: null,
+  simTimelineIndex: -1
+};
+
 // Hover Inspector Timeout and helpers
 let hideTimeout = null;
 
@@ -993,6 +1031,14 @@ function updateModelCalculations() {
   document.getElementById('val-h').innerText = hVal;
   document.getElementById('val-n').innerText = nVal;
 
+  // Sync distributed inputs and displays if elements exist
+  const distBEl = document.getElementById('param-dist-b');
+  
+  if (distBEl) {
+    distBEl.value = bVal;
+    document.getElementById('val-dist-b').innerText = bVal;
+  }
+
   // Calculate Parameter Counts
   let embedParams, attnParams, mlpParams, layerNormParams, finalLNParams, outputProjParams;
 
@@ -1257,6 +1303,11 @@ function updateModelCalculations() {
   if (activeNode) {
     const nodeKey = activeNode.getAttribute('data-node');
     showNodeDetails(nodeKey);
+  }
+
+  // Update distributed statistics if tab is active
+  if (typeof updateDistributedView === 'function' && distState.activeTab === 'distributed') {
+    updateDistributedView();
   }
 }
 
@@ -2029,6 +2080,60 @@ function setupListeners() {
       cellTooltip.style.display = 'none';
     }
   });
+
+  // Initialize Tab switching
+  initTabSwitching();
+
+  // Distributed controls change listeners
+  document.getElementById('param-dp').addEventListener('input', (e) => {
+    distState.dp = parseInt(e.target.value);
+    document.getElementById('val-dp').innerText = distState.dp;
+    updateDistributedView();
+  });
+
+  document.getElementById('param-tp').addEventListener('input', (e) => {
+    distState.tp = parseInt(e.target.value);
+    document.getElementById('val-tp').innerText = distState.tp;
+    updateDistributedView();
+  });
+
+  document.getElementById('param-pp').addEventListener('input', (e) => {
+    distState.pp = parseInt(e.target.value);
+    document.getElementById('val-pp').innerText = distState.pp;
+    updateDistributedView();
+  });
+
+  const accSelect = document.getElementById('dist-accelerator-select');
+  if (accSelect) {
+    accSelect.addEventListener('change', (e) => {
+      distState.selectedAccelerator = e.target.value;
+      updateDistributedView();
+    });
+  }
+
+  const paramDistB = document.getElementById('param-dist-b');
+  const paramDistT = document.getElementById('param-dist-t');
+
+  if (paramDistB) {
+    paramDistB.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value);
+      document.getElementById('val-dist-b').innerText = val;
+      const paramB = document.getElementById('param-b');
+      if (paramB) {
+        paramB.value = val;
+        updateModelCalculations();
+      }
+    });
+  }
+
+  if (paramDistT) {
+    paramDistT.addEventListener('input', (e) => {
+      const idx = parseInt(e.target.value);
+      distState.T = CONTEXT_LENGTH_VALUES[idx];
+      document.getElementById('val-dist-t').innerText = CONTEXT_LENGTH_LABELS[idx];
+      updateDistributedView();
+    });
+  }
 }
 
 function highlightFlow(nodeKey) {
@@ -4504,6 +4609,513 @@ window.updateSoftmaxVis = function() {
     }
   });
 };
+
+// ==========================================
+// 3D DISTRIBUTED TRAINING VISUALIZER LOGIC
+// ==========================================
+
+const groupColors = [
+  '#6366f1', // Indigo / Purple
+  '#10b981', // Emerald / Green
+  '#f59e0b', // Amber / Gold
+  '#ec4899', // Pink / Rose
+  '#06b6d4', // Cyan
+  '#f97316', // Orange
+  '#8b5cf6', // Violet
+  '#ef4444', // Red
+  '#14b8a6', // Teal
+  '#a855f7', // Purple
+  '#3b82f6', // Blue
+  '#eab308'  // Yellow
+];
+
+// Helper to check if configuration is valid
+function validateDistConfig() {
+  distState.gpus = distState.tp * distState.pp * distState.dp;
+  
+  const gpusValEl = document.getElementById('val-gpus');
+  if (gpusValEl) {
+    gpusValEl.innerText = distState.gpus;
+  }
+  return true;
+}
+
+// Generate the coordinate (pp, tp, dp) from GPU rank index
+function getGpuCoordinate(rank) {
+  const dp_tp = distState.dp * distState.tp;
+  const pp_idx = Math.floor(rank / dp_tp);
+  const remainder = rank % dp_tp;
+  const dp_idx = Math.floor(remainder / distState.tp);
+  const tp_idx = remainder % distState.tp;
+  return { pp: pp_idx, dp: dp_idx, tp: tp_idx };
+}
+
+// Get the GPU rank index from coordinate
+function getGpuRank(pp, tp, dp) {
+  return pp * (distState.dp * distState.tp) + dp * distState.tp + tp;
+}
+
+// Render dynamic architectural sharding map
+function drawDistributedShardingMap() {
+  const container = document.getElementById('distributed-svg-container');
+  if (!container) return;
+
+  const DP = distState.dp;
+  const PP = distState.pp;
+  const TP = distState.tp;
+
+  // Layout geometry constants
+  const colWidth = 260;
+  const colSpacing = 60;
+  const stageHeight = 225;
+  const stageSpacing = 40;
+  const marginX = 40;
+  const marginY = 60;
+
+  const svgWidth = DP * colWidth + (DP - 1) * colSpacing + marginX * 2;
+  const svgHeight = PP * stageHeight + (PP - 1) * stageSpacing + marginY + 40;
+
+  // Let's start assembling the SVG string
+  let svg = `<svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" style="background-color: transparent;">`;
+
+  // Draw DP Columns headers and grids
+  for (let d = 0; d < DP; d++) {
+    const colX = marginX + d * (colWidth + colSpacing);
+    const colCenterX = colX + colWidth / 2;
+    
+    // Draw column labels
+    const startIdx = d * (state.B / DP);
+    const endIdx = startIdx + (state.B / DP);
+    svg += `
+      <text x="${colCenterX}" y="30" class="dist-col-label-svg">Data Replica ${d}</text>
+      <text x="${colCenterX}" y="45" class="dist-col-sublabel-svg">Processes Batch Slice [${startIdx.toFixed(0)}:${endIdx.toFixed(0)}]</text>
+    `;
+    
+    // Draw a subtle vertical line guiding the columns
+    svg += `<line x1="${colCenterX}" y1="55" x2="${colCenterX}" y2="${svgHeight - 20}" stroke="rgba(255, 255, 255, 0.03)" stroke-width="2" stroke-dasharray="8 8" />`;
+  }
+
+  // Determine stage details for layers
+  const layersPerStage = Math.ceil(state.N / PP);
+
+  // Draw PP Stages and layers
+  for (let p = 0; p < PP; p++) {
+    const stageY = marginY + p * (stageHeight + stageSpacing);
+    const startLayer = p * layersPerStage + 1;
+    const endLayer = Math.min(state.N, startLayer + layersPerStage - 1);
+    
+    // Stage labels on the far left margin
+    svg += `
+      <text x="15" y="${stageY + stageHeight / 2}" transform="rotate(-90 15 ${stageY + stageHeight / 2})" class="dist-stage-label-svg" text-anchor="middle">
+        STAGE ${p} (L${startLayer}-${endLayer})
+      </text>
+    `;
+
+    // Loop through DP columns to draw PP boxes and contents
+    for (let d = 0; d < DP; d++) {
+      const colX = marginX + d * (colWidth + colSpacing);
+      
+      // Determine bounding box labels and GPUs in this box
+      let gpusInBox = [];
+      for (let t = 0; t < TP; t++) {
+        gpusInBox.push(getGpuRank(p, t, d));
+      }
+      const gpuListText = gpusInBox.map(g => `GPU ${g}`).join(', ');
+      
+      // Color PP box border uniquely by PP stage to highlight pipeline bounds
+      const ppColor = groupColors[p % groupColors.length];
+      
+      // Draw PP Stage Bounding Box (represent GPU boundaries)
+      svg += `
+        <rect x="${colX}" y="${stageY}" width="${colWidth}" height="${stageHeight}" class="dist-stage-box" style="stroke: ${ppColor}88;" />
+        <text x="${colX + 15}" y="${stageY + 22}" fill="${ppColor}" font-size="10" font-weight="700" font-family="var(--font-sans)">PP Stage ${p} (${gpuListText})</text>
+      `;
+
+      // Draw sharded layers inside this PP stage box
+      // Let's position 2 layers vertically inside each stage box
+      const layer1Y = stageY + 38;
+      const layer2Y = stageY + 128;
+      const layerCardWidth = colWidth - 30;
+      const layerCardHeight = 75;
+      const layerX = colX + 15;
+
+      // Layer names based on stage index
+      let layer1Name = `Transformer Layer ${startLayer}`;
+      let layer2Name = `Transformer Layer ${endLayer}`;
+      let isFirstStage = (p === 0);
+      let isLastStage = (p === PP - 1);
+
+      if (isFirstStage) {
+        layer1Name = "Word Embedding Table";
+      }
+      if (isLastStage) {
+        layer2Name = "Output Projection (LM Head)";
+      }
+
+      // Draw Layer 1
+      svg += drawLayerCard(layerX, layer1Y, layerCardWidth, layerCardHeight, layer1Name, p, d, TP, isFirstStage ? 'embedding' : 'attention');
+      
+      // Draw Layer 2
+      svg += drawLayerCard(layerX, layer2Y, layerCardWidth, layerCardHeight, layer2Name, p, d, TP, isLastStage ? 'projection' : 'mlp');
+
+      // Draw connections (arrows) between layer cards
+      const centerX = layerX + layerCardWidth / 2;
+      svg += `
+        <line x1="${centerX}" y1="${layer1Y + layerCardHeight}" x2="${centerX}" y2="${layer2Y}" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" marker-end="url(#arrow)" />
+      `;
+
+      // If there is a next stage, draw pipeline arrow to next stage
+      if (p < PP - 1) {
+        const nextStageY = stageY + stageHeight + stageSpacing;
+        svg += `
+          <line x1="${centerX}" y1="${stageY + stageHeight}" x2="${centerX}" y2="${stageY + stageHeight + stageSpacing - 8}" stroke="${ppColor}" stroke-width="2" stroke-dasharray="3,3" marker-end="url(#arrow)" />
+          <text x="${centerX + 8}" y="${stageY + stageHeight + stageSpacing/2}" fill="${ppColor}" font-size="8" font-weight="600" font-family="var(--font-mono)">P2P Activations</text>
+        `;
+      }
+    }
+  }
+
+  // Draw arrow marker definitions (if not already defined)
+  svg += `
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="rgba(255,255,255,0.2)" />
+      </marker>
+    </defs>
+  `;
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
+
+  // Add interactive event listeners to dynamic SVG shards
+  addSvgListeners();
+}
+
+// Draw a single sharded layer card in SVG
+function drawLayerCard(x, y, width, height, title, ppIdx, dpIdx, TP, type) {
+  let cardHtml = `
+    <!-- Layer card panel -->
+    <g>
+      <rect x="${x}" y="${y}" width="${width}" height="${height}" class="dist-layer-card" />
+      <text x="${x + 10}" y="${y + 18}" class="dist-layer-title">${title}</text>
+  `;
+
+  // Draw TP Shard division inside the card
+  const shardAreaY = y + 26;
+  const shardAreaHeight = height - 36;
+  const shardAreaWidth = width - 20;
+  const shardX = x + 10;
+  
+  const shardWidth = shardAreaWidth / TP;
+
+  for (let t = 0; t < TP; t++) {
+    const gpuRank = getGpuRank(ppIdx, t, dpIdx);
+    // Color code the sharded blocks inside the layer by their TP Group Index (t)
+    const color = groupColors[t % groupColors.length];
+
+    // Card shard attributes
+    const segmentX = shardX + t * shardWidth;
+    
+    cardHtml += `
+      <rect x="${segmentX}" y="${shardAreaY}" width="${shardWidth - 4}" height="${shardAreaHeight}" 
+            class="dist-tensor-shard" 
+            style="fill: ${color}cc;" 
+            data-gpu="${gpuRank}" 
+            data-pp="${ppIdx}" 
+            data-tp="${t}" 
+            data-dp="${dpIdx}" 
+            data-layer="${type}" 
+            data-layername="${title}" />
+      <text x="${segmentX + (shardWidth - 4) / 2}" y="${shardAreaY + shardAreaHeight / 2}" class="dist-shard-label">GPU ${gpuRank}</text>
+    `;
+  }
+
+  cardHtml += `</g>`;
+  return cardHtml;
+}
+
+// Add SVG sharded tensor interactive hover listeners
+function addSvgListeners() {
+  const shards = document.querySelectorAll('.dist-tensor-shard');
+  shards.forEach(shard => {
+    shard.addEventListener('mouseenter', () => {
+      // Highlight matching GPU shards across the model diagram
+      const rank = shard.getAttribute('data-gpu');
+      document.querySelectorAll(`.dist-tensor-shard[data-gpu="${rank}"]`).forEach(el => {
+        el.style.filter = 'brightness(1.4)';
+        el.style.stroke = '#ffffff';
+        el.style.strokeWidth = '1.5px';
+      });
+
+      // Update the Shard Inspector with this shard's details
+      const pp = parseInt(shard.getAttribute('data-pp'));
+      const tp = parseInt(shard.getAttribute('data-tp'));
+      const dp = parseInt(shard.getAttribute('data-dp'));
+      const layerType = shard.getAttribute('data-layer');
+      const layerName = shard.getAttribute('data-layername');
+
+      updateShardInspector(rank, pp, tp, dp, layerType, layerName);
+    });
+
+    shard.addEventListener('mouseleave', () => {
+      // Reset filter on all matching shards
+      const rank = shard.getAttribute('data-gpu');
+      document.querySelectorAll(`.dist-tensor-shard[data-gpu="${rank}"]`).forEach(el => {
+        el.style.filter = 'none';
+        el.style.stroke = 'rgba(0, 0, 0, 0.15)';
+        el.style.strokeWidth = '1px';
+      });
+    });
+  });
+}
+
+// Update Shard Inspector Panel
+function updateShardInspector(gpuRank, pp, tp, dp, layerType, layerName) {
+  const badge = document.getElementById('shard-insp-badge');
+  const labelGpu = document.getElementById('shard-insp-gpu');
+  const coord = document.getElementById('shard-insp-coord');
+  const layer = document.getElementById('shard-insp-layer');
+  const dataRange = document.getElementById('shard-insp-data-range');
+  const shape = document.getElementById('shard-insp-shape');
+  const mem = document.getElementById('shard-insp-mem');
+
+  if (!badge) return;
+
+  badge.textContent = `GPU ${gpuRank} SHARD`;
+  labelGpu.textContent = `GPU Rank #${gpuRank} (of ${distState.gpus} total GPUs)`;
+  coord.textContent = `PP Stage: ${pp} | TP Group: ${tp} | DP Replica: ${dp}`;
+  layer.textContent = layerName;
+
+  // Local batch size
+  const localB = state.B / (distState.dp || 1);
+  const startIdx = dp * localB;
+  const endIdx = startIdx + localB;
+  dataRange.textContent = `Microbatch item range: [${startIdx.toFixed(0)}:${endIdx.toFixed(0)}]`;
+
+  // Calculate local sharded matrix size & shape
+  let shapeText = '';
+  let sizeInBytes = 0;
+  const floatSize = 2; // FP16 (2 bytes)
+
+  if (layerType === 'embedding') {
+    const shardedV = Math.ceil(state.V / (distState.tp || 1));
+    shapeText = `(${shardedV}, ${state.C})`;
+    sizeInBytes = shardedV * state.C * floatSize;
+  } else if (layerType === 'attention') {
+    const localC = state.C / (distState.tp || 1);
+    shapeText = `(${state.C}, ${Math.round(3 * localC)})`;
+    sizeInBytes = state.C * (3 * localC) * floatSize;
+  } else if (layerType === 'mlp') {
+    const localC = state.C / (distState.tp || 1);
+    shapeText = `Gate/Up Projection: (${state.C}, ${Math.round(4 * localC)})`;
+    sizeInBytes = state.C * (4 * localC) * floatSize;
+  } else if (layerType === 'projection') {
+    const shardedV = Math.ceil(state.V / (distState.tp || 1));
+    shapeText = `(${state.C}, ${shardedV})`;
+    sizeInBytes = state.C * shardedV * floatSize;
+  }
+
+  shape.textContent = `Weights Shape: ${shapeText}`;
+  mem.textContent = formatMemorySize(sizeInBytes);
+}
+
+// Update GPU values and stats
+function updateDistributedView() {
+  const isValid = validateDistConfig();
+  
+  const memPerGpuEl = document.getElementById('stat-mem-per-gpu');
+  const memBreakdownEl = document.getElementById('breakdown-mem-per-gpu');
+  const tpCommEl = document.getElementById('stat-tp-comm');
+  const ppCommEl = document.getElementById('stat-pp-comm');
+  const dpCommEl = document.getElementById('stat-dp-comm');
+  const ppBubbleEl = document.getElementById('stat-pp-bubble');
+
+  if (!isValid) {
+    if (memPerGpuEl) memPerGpuEl.innerText = 'N/A';
+    if (memBreakdownEl) memBreakdownEl.innerHTML = '<p class="text-warning">Invalid parallelism configurations</p>';
+    if (tpCommEl) tpCommEl.innerText = 'N/A';
+    if (ppCommEl) ppCommEl.innerText = 'N/A';
+    if (dpCommEl) dpCommEl.innerText = 'N/A';
+    if (ppBubbleEl) ppBubbleEl.innerText = 'N/A';
+    
+    const svgContainer = document.getElementById('distributed-svg-container');
+    if (svgContainer) svgContainer.innerHTML = '<p class="text-warning">Please adjust configuration sliders to form a valid TP &times; PP allocation.</p>';
+    return;
+  }
+  
+  // Render/Update the architectural map
+  drawDistributedShardingMap();
+
+  // Update stats cards
+  const floatSize = 2; // FP16 (2 bytes)
+  
+  // Calculate total params for N layers
+  let paramsPerLayer = 0;
+  if (state.model === 'gpt2') {
+    const attnParams = (3 * state.C * state.C) + (state.C * state.C);
+    const mlpParams = (state.C * 4 * state.C) + (4 * state.C * state.C);
+    const lnParams = 2 * state.C + 2 * state.C;
+    paramsPerLayer = attnParams + mlpParams + lnParams;
+  } else { // llama3
+    const attnParams = (state.C * state.C) + (state.C * (state.C / 4)) + (state.C * (state.C / 4)) + (state.C * state.C);
+    const hMLP = Math.round(8/3 * state.C);
+    const mlpParams = (state.C * hMLP) + (state.C * hMLP) + (hMLP * state.C);
+    paramsPerLayer = attnParams + mlpParams;
+  }
+  
+  const totalLayersPerStage = Math.ceil(state.N / distState.pp);
+  
+  // Weights per GPU sharded by TP
+  const weightsPerGpu = (paramsPerLayer * totalLayersPerStage / distState.tp);
+  const weightsMem = weightsPerGpu * floatSize;
+  
+  // Activations per layer: B_local * T * C
+  const localB = state.B / distState.dp;
+  const activationFloatsPerLayer = localB * distState.T * state.C;
+  const actMemPerLayer = 34 * activationFloatsPerLayer * floatSize;
+  const totalActMem = actMemPerLayer * totalLayersPerStage;
+  
+  // KV Cache memory
+  const kvCacheMem = 2 * localB * distState.T * state.C * totalLayersPerStage * floatSize / distState.tp;
+  const totalGpuMem = weightsMem + totalActMem + kvCacheMem;
+  
+  // Accelerator fitting stats
+  const acc = ACCELERATORS[distState.selectedAccelerator || 'nvidia-a100-80'];
+  const usagePercent = (totalGpuMem / acc.memBytes) * 100;
+  
+  let statusBadge = '';
+  if (usagePercent > 100) {
+    statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: var(--coral); padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px; font-weight:700;">OOM</span>`;
+  } else if (usagePercent > 75) {
+    statusBadge = `<span class="badge" style="background: rgba(234, 179, 8, 0.15); color: var(--gold); padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px; font-weight:700;">Tight</span>`;
+  } else {
+    statusBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald); padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px; font-weight:700;">Fits</span>`;
+  }
+  
+  if (memPerGpuEl) {
+    memPerGpuEl.innerHTML = `${formatMemorySize(totalGpuMem)} ${statusBadge}`;
+    const memLabelEl = memPerGpuEl.nextElementSibling;
+    if (memLabelEl) {
+      memLabelEl.innerHTML = `Memory footprint per ${acc.type} (${usagePercent.toFixed(1)}% of ${acc.name})`;
+    }
+  }
+  if (memBreakdownEl) {
+    memBreakdownEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; margin-bottom: 4px;">
+        <span>Weights (${(weightsPerGpu / 1e6).toFixed(1)}M params)</span>
+        <span style="color: var(--pink); font-family:var(--font-mono);">${formatMemorySize(weightsMem)}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom: 4px;">
+        <span>Activations (local batch=${localB.toFixed(1)})</span>
+        <span style="color: var(--gold); font-family:var(--font-mono);">${formatMemorySize(totalActMem)}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span>KV Cache</span>
+        <span style="color: var(--blue); font-family:var(--font-mono);">${formatMemorySize(kvCacheMem)}</span>
+      </div>
+    `;
+  }
+  
+  // TP communication volume per layer
+  const tpCommBytes = 2 * localB * distState.T * state.C * floatSize;
+  if (tpCommEl) tpCommEl.innerText = formatMemorySize(tpCommBytes);
+  
+  // PP communication volume between stages
+  const ppCommBytes = localB * distState.T * state.C * floatSize;
+  if (ppCommEl) ppCommEl.innerText = formatMemorySize(ppCommBytes);
+  
+  // DP gradient communication volume
+  const dpCommBytes = weightsMem;
+  if (dpCommEl) dpCommEl.innerText = formatMemorySize(dpCommBytes);
+  
+  // Pipeline Bubble Ratio
+  const numMicrobatches = Math.max(1, Math.round(localB * 4));
+  const bubbleRatio = (distState.pp - 1) / (distState.pp - 1 + numMicrobatches);
+  if (ppBubbleEl) ppBubbleEl.innerText = `${(bubbleRatio * 100).toFixed(1)}%`;
+  
+  // Default to inspect first GPU shard
+  updateShardInspector(0, 0, 0, 0, 'embedding', 'Word Embedding Table');
+}
+
+function formatMemorySize(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+// Route handler for SPA URL routing
+function handleRoute() {
+  const path = window.location.pathname;
+  
+  const archTabBtn = document.getElementById('tab-btn-architecture');
+  const distTabBtn = document.getElementById('tab-btn-distributed');
+  const archView = document.getElementById('architecture-view');
+  const distView = document.getElementById('distributed-view');
+  
+  const sidebarArchConfig = document.getElementById('config-section-architecture');
+  const sidebarArchStats = document.getElementById('stats-section-architecture');
+  const sidebarArchTips = document.getElementById('tips-section-architecture');
+  const sidebarDistConfig = document.getElementById('config-section-distributed');
+  const sidebarDistStats = document.getElementById('stats-section-distributed');
+
+  if (!archTabBtn || !distTabBtn) return;
+
+  if (path === '/distributed-training') {
+    distTabBtn.classList.add('active');
+    archTabBtn.classList.remove('active');
+    if (archView) archView.classList.add('hidden');
+    if (distView) distView.classList.remove('hidden');
+    
+    if (sidebarArchConfig) sidebarArchConfig.classList.add('hidden');
+    if (sidebarArchStats) sidebarArchStats.classList.add('hidden');
+    if (sidebarArchTips) sidebarArchTips.classList.add('hidden');
+    if (sidebarDistConfig) sidebarDistConfig.classList.remove('hidden');
+    if (sidebarDistStats) sidebarDistStats.classList.remove('hidden');
+    
+    distState.activeTab = 'distributed';
+    updateDistributedView();
+  } else {
+    // Default route: /model-architecture or / or anything else
+    archTabBtn.classList.add('active');
+    distTabBtn.classList.remove('active');
+    if (archView) archView.classList.remove('hidden');
+    if (distView) distView.classList.add('hidden');
+    
+    if (sidebarArchConfig) sidebarArchConfig.classList.remove('hidden');
+    if (sidebarArchStats) sidebarArchStats.classList.remove('hidden');
+    if (sidebarArchTips) sidebarArchTips.classList.remove('hidden');
+    if (sidebarDistConfig) sidebarDistConfig.classList.add('hidden');
+    if (sidebarDistStats) sidebarDistStats.classList.add('hidden');
+    
+    distState.activeTab = 'architecture';
+  }
+}
+
+// Tab Switching
+function initTabSwitching() {
+  const archTabBtn = document.getElementById('tab-btn-architecture');
+  const distTabBtn = document.getElementById('tab-btn-distributed');
+  
+  if (archTabBtn && distTabBtn) {
+    archTabBtn.addEventListener('click', () => {
+      history.pushState(null, '', '/model-architecture');
+      handleRoute();
+    });
+    
+    distTabBtn.addEventListener('click', () => {
+      history.pushState(null, '', '/distributed-training');
+      handleRoute();
+    });
+  }
+
+  // Handle popstate for back/forward navigation
+  window.addEventListener('popstate', handleRoute);
+
+  // Initial route handling
+  handleRoute();
+}
 
 // Initialize App
 window.addEventListener('DOMContentLoaded', () => {
