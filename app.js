@@ -5045,9 +5045,9 @@ function formatMemorySize(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-// Route handler for SPA URL routing
+// Route handler for SPA URL Hash routing
 function handleRoute() {
-  const path = window.location.pathname;
+  const hash = window.location.hash;
   
   const archTabBtn = document.getElementById('tab-btn-architecture');
   const distTabBtn = document.getElementById('tab-btn-distributed');
@@ -5062,7 +5062,7 @@ function handleRoute() {
 
   if (!archTabBtn || !distTabBtn) return;
 
-  if (path === '/distributed-training') {
+  if (hash === '#/distributed-training') {
     distTabBtn.classList.add('active');
     archTabBtn.classList.remove('active');
     if (archView) archView.classList.add('hidden');
@@ -5077,7 +5077,7 @@ function handleRoute() {
     distState.activeTab = 'distributed';
     updateDistributedView();
   } else {
-    // Default route: /model-architecture or / or anything else
+    // Default route: #/model-architecture or empty/any other hash
     archTabBtn.classList.add('active');
     distTabBtn.classList.remove('active');
     if (archView) archView.classList.remove('hidden');
@@ -5100,18 +5100,16 @@ function initTabSwitching() {
   
   if (archTabBtn && distTabBtn) {
     archTabBtn.addEventListener('click', () => {
-      history.pushState(null, '', '/model-architecture');
-      handleRoute();
+      window.location.hash = '/model-architecture';
     });
     
     distTabBtn.addEventListener('click', () => {
-      history.pushState(null, '', '/distributed-training');
-      handleRoute();
+      window.location.hash = '/distributed-training';
     });
   }
 
-  // Handle popstate for back/forward navigation
-  window.addEventListener('popstate', handleRoute);
+  // Handle hashchange for navigation (back/forward and click)
+  window.addEventListener('hashchange', handleRoute);
 
   // Initial route handling
   handleRoute();
